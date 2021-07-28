@@ -80,9 +80,9 @@ void settingsReset() {
     sysSettings.maxFeed = 900;   // int maxFeed;                           2
     sysSettings.zAxisAttached = true;   // zAxisAttached;                  1
     sysSettings.spindleAutomateType = SPEED_CONTROL_RELAY_ACTIVE_HIGH;  // 1 bool spindleAutomate;
-    sysSettings.maxZRPM = 12.60;  // float maxZRPM;                        4
+    sysSettings.maxZRPM = 126.0;  // float maxZRPM; default was 12.6       4
     sysSettings.zDistPerRot = 3.17;   // float zDistPerRot;                4
-    sysSettings.zEncoderSteps = 7560.0; // float zEncoderSteps;            4 
+    sysSettings.zEncoderSteps = 7560.0; // float zEncoderSteps; (old motor - 600 for high speed motor            4 bits
     sysSettings.KpPos = 1300.0; // float KpPos;                            4 -
     sysSettings.KiPos = 0.0;    // float KiPos;                            4
     sysSettings.KdPos = 34.0;   // float KdPos;                            4
