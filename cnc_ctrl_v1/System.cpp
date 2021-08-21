@@ -311,6 +311,40 @@ void   setupAxes(){
         aux8 = 46;
         aux9 = 47;
     }
+    else if(pcbVersion == 8){ // Open Source 1.8 Version with TB6643 chips and all thru-hole soldering for DIY crowd
+        
+        //MP1 - Right Motor
+        encoder1A = 20; // INPUT
+        encoder1B = 21; // INPUT
+        in1 = 6;        // OUTPUT
+        in2 = 4;        // OUTPUT
+        enA = 5;        // errorFlag (not used)
+
+        //MP2 - Z-axis
+        encoder2A = 19; // INPUT
+        encoder2B = 18; // INPUT
+        in3 = 7;        // OUTPUT
+        in4 = 9;        // OUTPUT
+        enB = 8;        // errorFlag (not used)
+
+        //MP3 - Left Motor
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
+        in5 = 11;        // OUTPUT
+        in6 = 10;        // OUTPUT
+        enC = 12;        // errorFlag (not used)
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 45;
+        aux8 = 46;
+        aux9 = 47;
+    }
     else { // board not recognized
         reportAlarmMessage(ALARM_BOARD_VERSION_INVALID);
         // Do we need to assure that no gpio pins are activated?
@@ -445,11 +479,10 @@ int getPCBVersion(){
 *      x   x      GND GND   GND PU    GND PU  -> reserved for v1.4 TLE5206                  = 5
        X   x      GND GND   GND PU    PU  GND -> PCB v1.5b is TB6643                        = 6
 *      x   x      GND GND   GND PU    PU [PU] -> PCB v1.6 TLE9201                           = 7 --> need to manually cut trace or pin and disconnect pin 22 (vers1 label)
-*      
 *      All above this line are 1 based.  below this line will be zero based.  8 will = B001000  ^^^ was off by one.
 *      As of 11/2020, the next board will be version 1.8 and should have pin 25 pulled high with no connection and 22, 23, 24 pins all shorted to ground. 
 *      
-*      X   X                PU  GND   GND GND -> RESERVED for next board                    = 8
+*      x   x      x   x     PU  gnd   gnd gnd -> PCB v1.8 TB6643                            = 8 open source thru-hole DIY board
 *      X   X                PU  PU    PU  PU  -> ALREADy TAKEN AS 1.2B                      = 15
 */
     pinMode(VERS1,INPUT_PULLUP);
@@ -462,34 +495,30 @@ int getPCBVersion(){
     // everything should be grounded except those pulled high for counting
     // according to the above pincheck should result in , 1 = 000001, 2 = 000010, 3 = 000100, 4 = 001000, 5 = 010000, 6 = 100000;
     // ideally 
+    TLE5206 = false;
+    TLE9201 = false;
+    TB6643 = false;
+            
     switch (pinCheck) {
         // boards v1.1, v1.2, v1.3 don't strap VERS3-6 low
         case B111101: case B111110: case B111111: case 001111:// v1.0, v1.1, v1.2, v1.3
             pinCheck &= B000011; // strip off the unstrapped bits
-            TLE5206 = false;
-            TLE9201 = false;
-            TB6643 = false;
             break;
         case B111100: case B000100: case B000101: // some versions of board v1.4 don't strap VERS5-6 low
             pinCheck &= B000101;    // strip off the unstrapped bits
-            TB6643 = false;
             TLE5206 = true;
-            TLE9201 = false;
             break;
         case B000110: //  v 5
             pinCheck &= B000110; // this should be 101 for 5, not 110 for 6 all above are off by 1
             TB6643 = true;
-            TLE5206 = false;
-            TLE9201 = false;
             break;
         case B000111:  //v 1.6 AND V 1.7 (1.7 is a place holder and will not exist because 1.6 uses the same pins)
             pinCheck &= B000111;
-            TB6643 = false;
-            TLE5206 = false;
             TLE9201 = true;
             break;
         case B01000: // V8  RESERVED for board version 1.8
             pinCheck &= B001000;
+            TB6643 = true;
             break;
     }
      
