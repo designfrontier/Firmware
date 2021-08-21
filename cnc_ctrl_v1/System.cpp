@@ -417,18 +417,19 @@ void   setupAxes(){
     zAxis.setPIDValues(&sysSettings.zKpPos, &sysSettings.zKiPos, &sysSettings.zKdPos, &sysSettings.zPropWeightPos, &sysSettings.zKpV, &sysSettings.zKiV, &sysSettings.zKdV, &sysSettings.zPropWeightV);
 
     // Assign AUX pins to extern variables used by functions like Spindle and Probe
-    SpindlePowerControlPin = aux1;   // output for controlling spindle power
     #ifdef SPINDLE_SPEED
       SpindleSpeedPin = 45;     // pwm output for controlling spindle speed
       pinMode(SpindleSpeedPin, OUTPUT);
     #endif
     if (pcbVersion == 5){
+        SpindlePowerControlPin = aux1;   // output for controlling spindle power
         LaserPowerPin = aux4;            // output for controlling a laser diode
         ProbePin = aux2;  
     } 
     else {
-      LaserPowerPin = aux2;            // output for controlling a laser diode
-      ProbePin = aux4; 
+        SpindlePowerControlPin = aux1;   // output for controlling spindle power
+        LaserPowerPin = aux2;            // output for controlling a laser diode
+        ProbePin = aux4; 
     }
     // use this input for zeroing zAxis with G38.2 gcode
     pinMode(LaserPowerPin, OUTPUT);

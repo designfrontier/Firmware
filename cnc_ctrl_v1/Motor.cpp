@@ -54,8 +54,8 @@ int  Motor::setupMotor(const int& pwmPin, const int& pin1, const int& pin2){
     pinMode(_pin2,     OUTPUT);
 
   //stop the motor
-    digitalWrite(_pin1,    HIGH);
-    digitalWrite(_pin2,    HIGH);
+    digitalWrite(_pin1,    LOW);  // was HH.  pg 6 in datasheet says HH is short brake
+    digitalWrite(_pin2,    LOW);  // LL is for STOP
   
   } else if (TLE9201 == true) {
   //set pinmodes
@@ -158,7 +158,8 @@ void Motor::write(int speed, bool force){
                     digitalWrite(_pin1 , LOW );
                 }
             }
-        } else if (TB6643){ //EBS 1.5
+        } else if (TB6643){ //EBS 1.5  (see pg 6 of TB6643kq datasheet)
+            //https://www.mouser.com/Semiconductors/Power-Management-ICs/Motor-Motion-Ignition-Controllers-Drivers/TB6643-Series/Datasheets/_/N-41dum?P=1yaq5nm
              if (forward) {
                 if (speed > 0) {
                         analogWrite(_pin1 , speed);

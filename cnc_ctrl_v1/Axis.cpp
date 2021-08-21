@@ -307,19 +307,19 @@ void   Axis::test(){
     double encoderPos = motorGearboxEncoder.encoder.read(); //record the position now
 
   //ramp up to full speed
-    for (int ramp = 1 ; ramp <= 255; ramp += 15) {
+    for (int ramp = 1 ; ramp <= 255; ramp += 1) {
     motorGearboxEncoder.motor.directWrite(ramp);
-    maslowDelay(30);
+    maslowDelay(2);
     if (sys.stop){return;}
     }
-    maslowDelay(3000);
+    maslowDelay(2000);
     //ramp down to stop
-    for (int ramp = 241 ; ramp >= 1; ramp += -15) {
+    for (int ramp = 254 ; ramp >= 0; ramp += -1) {
     motorGearboxEncoder.motor.directWrite(ramp);
-    maslowDelay(30);
+    maslowDelay(2);
     if (sys.stop){return;}
     }
-    //maslowDelay(300);
+    maslowDelay(2000);
     //check to see if it moved
     if(encoderPos - motorGearboxEncoder.encoder.read() > 500){
         Serial.println(F("Direction 1 - Pass"));
@@ -333,18 +333,18 @@ void   Axis::test(){
     Serial.print(F("<Idle,MPos:0,0,0,WPos:0.000,0.000,0.000>"));
     
     //move the motor in the other direction
-    for (int ramp = -1 ; ramp >= -255; ramp += -15) {
+    for (int ramp = -1 ; ramp >= -255; ramp += -1) {
     motorGearboxEncoder.motor.directWrite(ramp);
-    maslowDelay(30);
+    maslowDelay(2);
     if (sys.stop){return;}  
     }
-    maslowDelay(2200); // ensure the motor spins at least one full revolution 1700
-    for (int ramp = -241 ; ramp <= -1; ramp += 15) {
+    maslowDelay(2000); // ensure the motor spins at least one full revolution 1700
+    for (int ramp = -255 ; ramp <= 0; ramp += 1) {
     motorGearboxEncoder.motor.directWrite(ramp);
-    maslowDelay(30);
+    maslowDelay(2);
     if (sys.stop){return;}
     }
-    maslowDelay(300);
+    maslowDelay(2000);
     motorGearboxEncoder.motor.directWrite(0);
     //check to see if it moved
     if(encoderPos - motorGearboxEncoder.encoder.read() < -500){
