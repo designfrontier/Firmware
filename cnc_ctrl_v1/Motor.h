@@ -40,8 +40,8 @@
             void additiveWrite(int speed);
             int  attached();
             void directWrite(int voltage);
-            void set_driver(int driver_type);
-            int  get_driver();
+            void setName(char *newName);
+            char name();
         private:
             int _pwmPin;
             int _pin1;
@@ -49,7 +49,7 @@
             bool _attachedState = false;
             LinSegment _linSegments[4];
             int _lastSpeed  = 0;
-            int _driverchip = 0;
+            char *_motorName;
             
     };
     extern bool TLE5206;

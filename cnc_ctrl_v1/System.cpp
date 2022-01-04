@@ -349,7 +349,7 @@ void   setupAxes(){
         aux9 = 47;
     }
     else if(pcbVersion == 11){ // TLE9201 for Rt and Lft with LM298 center channel Frankenboard
-        //TLE9201 PCB v1.6 Detected
+        //Franken9201 board:  Z channel now LM298;
         //MP1 - Right Motor
         encoder1A = 20;  // INPUT
         encoder1B = 21;  // INPUT
