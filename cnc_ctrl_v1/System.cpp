@@ -23,6 +23,9 @@ Copyright 2014-2017 Bar Smith*/
 bool TLE5206;
 bool TLE9201;
 bool TB6643;
+bool Franken9201;
+
+
 
 // extern values using AUX pins defined in  setupAxes()
 int SpindlePowerControlPin;  //power relay or servo control to operate power switch for spindle
@@ -311,7 +314,7 @@ void   setupAxes(){
         aux8 = 46;
         aux9 = 47;
     }
-    else if(pcbVersion == 8){ // Open Source 1.8 Version with TB6643 chips and all thru-hole soldering for DIY crowd
+    else if(pcbVersion == 8){ // Open Source 1.8 Version with TB6643 chips and all thru-hole soldering for DIY crowd 
         
         //MP1 - Right Motor
         encoder1A = 20; // INPUT
@@ -344,6 +347,44 @@ void   setupAxes(){
         aux7 = 45;
         aux8 = 46;
         aux9 = 47;
+    }
+    else if(pcbVersion == 11){ // TLE9201 for Rt and Lft with LM298 center channel Frankenboard
+        //TLE9201 PCB v1.6 Detected
+        //MP1 - Right Motor
+        encoder1A = 20;  // INPUT
+        encoder1B = 21;  // INPUT
+        in1 = 4;         // OUTPUT - TLE9201 DIR
+        in2 = 5;         // OUTPUT - TLE9201 ENABLE
+        enA = 6;         // OUTPUT - TLE9201 PWM
+        ENA = enA;
+
+        //MP2 - Z-axis  (off board controller)
+        encoder2A = 19;  // INPUT
+        encoder2B = 18;  // INPUT
+        in3 = 7;         // OUTPUT - LM 298 in1
+        in4 = 8;         // OUTPUT - LM 298 in2
+        enB = 9;         // OUTPUT - LM 298 ENA (PWM)
+        ENB = enB;
+
+        //MP3 - Left Motor
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
+        in5 = 11;        // OUTPUT - TLE9201 DIR
+        in6 = 12;        // OUTPUT - TLE9201 ENABLE
+        enC = 10;        // OUTPUT - TLE9201 PWM
+        ENC = enC;
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 45; // this is spindle pwm output, but on the board it is labelled Aux 8
+        aux8 = 46;
+        aux9 = 47;
+        
     }
     else { // board not recognized
         reportAlarmMessage(ALARM_BOARD_VERSION_INVALID);
@@ -499,7 +540,8 @@ int getPCBVersion(){
     TLE5206 = false;
     TLE9201 = false;
     TB6643 = false;
-            
+    Franken9201 = false;
+
     switch (pinCheck) {
         // boards v1.1, v1.2, v1.3 don't strap VERS3-6 low
         case B111101: case B111110: case B111111: case 001111:// v1.0, v1.1, v1.2, v1.3
@@ -520,6 +562,18 @@ int getPCBVersion(){
         case B01000: // V8  RESERVED for board version 1.8
             pinCheck &= B001000;
             TB6643 = true;
+            break;
+        case B01001: // V9  RESERVED for board version 1.9 (polulu boards)
+            pinCheck &= B001000;
+            
+            break;
+        case B01010: // V10  RESERVED for board version 1.10 (TB6643 v2)
+            pinCheck &= B001000;
+            TB6643 = true;
+            break;
+        case B01011: // V11  RESERVED for board version 1.11
+            pinCheck &= B001000;
+            Franken9201 = true;
             break;
     }
      
@@ -563,7 +617,7 @@ void setPWMPrescalers(int prescalerChoice) {
     // The upper limit to PWM frequency for TLE5206 is 1,000Hz
     //  so only '3' is valid
         prescalerChoice = 3;
-    } else if (TLE9201) {
+    } else if (TLE9201 || Franken9201) {
     // The upper limit to PWM frequency for TLE9201 is 20,000Hz
         prescalerChoice = constrain(prescalerChoice,2,3);
     }

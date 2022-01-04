@@ -62,6 +62,7 @@ void setup(){
     if (TLE5206 == true) { Serial.print(F(" TLE5206 ")); }
     if (TLE9201 == true) { Serial.print(F(" TLE9201 ")); }
     if (TB6643 == true)  { Serial.print(F(" TB6643 ")); }
+    if (Franken9201 == true) {Serial.print(F(" Franken 9201 with LM298 Z")); }
     Serial.println(F(" Detected"));
     sys.inchesToMMConversion = 1;
     sys.writeStepsToEEPROM = false;

@@ -39,7 +39,9 @@
             int  lastSpeed();
             void additiveWrite(int speed);
             int  attached();
-            void  directWrite(int voltage);
+            void directWrite(int voltage);
+            void set_driver(int driver_type);
+            int  get_driver();
         private:
             int _pwmPin;
             int _pin1;
@@ -47,11 +49,13 @@
             bool _attachedState = false;
             LinSegment _linSegments[4];
             int _lastSpeed  = 0;
+            int _driverchip = 0;
             
     };
     extern bool TLE5206;
     extern bool TLE9201;
     extern bool TB6643;
+    extern bool Franken9201;
     extern int ENA;
     extern int ENB;
     extern int ENC;

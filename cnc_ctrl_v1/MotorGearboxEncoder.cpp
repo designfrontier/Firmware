@@ -34,6 +34,7 @@ void MotorGearboxEncoder::setup(const int& pwmPin, const int& directionPin1, con
     
     //initialize motor
     motor.setupMotor(pwmPin, directionPin1, directionPin2);
+    motor.setName(&_axis_name)
     motor.write(0);
     
     //initialize the PID
@@ -195,7 +196,9 @@ void MotorGearboxEncoder::setName(char *newName){
     Set the name for the object
     */
     _motorName = newName;
+    motor.setName(&_motorname);
 }
+
 
 char MotorGearboxEncoder::name(){
     /*

@@ -26,11 +26,10 @@ to be a drop in replacement for a continuous rotation servo.
 Motor::Motor(){
 
   _attachedState = 0;
-
-
+  
 }
 
-int  Motor::setupMotor(const int& pwmPin, const int& pin1, const int& pin2){
+int  Motor::setupMotor(const int& pwmPin, const int& pin1, const int& pin2, name){
 
   //store pin numbers as private variables
   _pwmPin = pwmPin;
@@ -173,7 +172,7 @@ void Motor::write(int speed, bool force){
                     analogWrite(_pin2 , speed);   
                   
             }
-        } else if (TLE9201) {
+        } else if (TLE9201 || (Franken9201 && (_motorName != 'Z')) {
             int dirPin     = _pin1;
             int enablePin  = _pin2;
             const int TOP  = 1;
@@ -259,3 +258,12 @@ int  Motor::attached(){
 
     return _attachedState;
 }
+
+void Motor::setName(char *newName){
+    /*
+    Set the name for the object
+    */
+    _motorName = newName;
+}
+
+
