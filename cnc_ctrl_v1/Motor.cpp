@@ -29,7 +29,7 @@ Motor::Motor(){
   
 }
 
-int  Motor::setupMotor(const int& pwmPin, const int& pin1, const int& pin2, name){
+int  Motor::setupMotor(const int& pwmPin, const int& pin1, const int& pin2){
 
   //store pin numbers as private variables
   _pwmPin = pwmPin;
@@ -124,7 +124,7 @@ void Motor::additiveWrite(int speed){
 void Motor::write(int speed, bool force){
     /*
     Sets motor speed from input. Speed = 0 is stopped, -255 is full reverse, 255 is full ahead. If force is true the motor attached state will be ignored
-    */
+    */  
     if ((_attachedState == 1 or force) and (FAKE_SERVO_STATE != FAKE_SERVO_PERMITTED)){
         speed = constrain(speed, -255, 255);
         _lastSpeed = speed; //saves speed for use in additive write
@@ -172,7 +172,7 @@ void Motor::write(int speed, bool force){
                     analogWrite(_pin2 , speed);   
                   
             }
-        } else if (TLE9201 || (Franken9201 && (_motorName != 'Z')) {
+        } else if (TLE9201 || (Franken9201 && (*_motor_Name != 'Z'))) {
             int dirPin     = _pin1;
             int enablePin  = _pin2;
             const int TOP  = 1;
@@ -263,7 +263,7 @@ void Motor::setName(char *newName){
     /*
     Set the name for the object
     */
-    _motorName = newName;
+    _motor_Name = newName;
 }
 
 

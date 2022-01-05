@@ -49,7 +49,7 @@
             bool _attachedState = false;
             LinSegment _linSegments[4];
             int _lastSpeed  = 0;
-            char *_motorName;
+            char *_motor_Name;
             
     };
     extern bool TLE5206;

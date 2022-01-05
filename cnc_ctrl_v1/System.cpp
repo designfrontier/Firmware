@@ -524,8 +524,14 @@ int getPCBVersion(){
 *      All above this line are 1 based.  below this line will be zero based.  8 will = B001000  ^^^ was off by one.
 *      As of 11/2020, the next board will be version 1.8 and should have pin 25 pulled high with no connection and 22, 23, 24 pins all shorted to ground. 
 *      
-*      x   x      x   x     PU  gnd   gnd gnd -> PCB v1.8 TB6643                            = 8 open source thru-hole DIY board
-*      X   X                PU  PU    PU  PU  -> ALREADy TAKEN AS 1.2B                      = 15
+*      x   x      x   x     PU  GND   GND GND -> PCB v1.8 TB6643                            = 8 open source thru-hole DIY board
+*      x   x      GND GND   PU  GND   GND PU  -> PCB v1.9                                   = 9 allocated
+*      x   x      GND GND   PU  GND   PU  GND -> PCB v1.10                                  = 10 OPEN
+*      x   x      GND GND   PU  GND   PU  PU  -> PCB v1.11 TLE9201 franken board            = 11 9201 FrankenBoard (9201 for X and Y with LM298 as Z)
+*      x   x      GND GND   PU  PU    GND GND ->                      = 12
+*      x   x      GND GND   PU  PU    GND PU  ->                      = 13
+*      x   x      GND GND   PU  PU    PU  GND ->                      = 14
+*      X   X      GND GND   PU  PU    PU  PU  ->                      = 15
 */
     pinMode(VERS1,INPUT_PULLUP);
     pinMode(VERS2,INPUT_PULLUP);
@@ -534,6 +540,18 @@ int getPCBVersion(){
     pinMode(VERS5,INPUT_PULLUP);
     pinMode(VERS6,INPUT_PULLUP);
     int pinCheck = (32*digitalRead(VERS6) + 16*digitalRead(VERS5) + 8*digitalRead(VERS4) + 4*digitalRead(VERS3) + 2*digitalRead(VERS2) + 1*digitalRead(VERS1));
+    
+    
+    /*  // debug board pin settings
+    Serial.print(F("bit 1: "));
+    Serial.print(digitalRead(VERS1));
+    Serial.print(F(", bit 2: "));
+    Serial.print(digitalRead(VERS2));
+    Serial.print(F(", bit 4: "));
+    Serial.print(digitalRead(VERS3));
+    Serial.print(F(", bit 8: "));
+    Serial.println(digitalRead(VERS4));
+    /**/
     // everything should be grounded except those pulled high for counting
     // according to the above pincheck should result in , 1 = 000001, 2 = 000010, 3 = 000100, 4 = 001000, 5 = 010000, 6 = 100000;
     // ideally 
@@ -564,15 +582,15 @@ int getPCBVersion(){
             TB6643 = true;
             break;
         case B01001: // V9  RESERVED for board version 1.9 (polulu boards)
-            pinCheck &= B001000;
+            pinCheck &= B001001;
             
             break;
         case B01010: // V10  RESERVED for board version 1.10 (TB6643 v2)
-            pinCheck &= B001000;
+            pinCheck &= B001010;
             TB6643 = true;
             break;
         case B01011: // V11  RESERVED for board version 1.11
-            pinCheck &= B001000;
+            pinCheck &= B001011;
             Franken9201 = true;
             break;
     }

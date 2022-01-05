@@ -18,7 +18,7 @@
 #define maslow_h
 
 // Maslow Firmware Version tracking
-#define VERSIONNUMBER 51.29
+#define VERSIONNUMBER 51.30
 
 // Define standard libraries used by maslow.
 #include <avr/io.h>
