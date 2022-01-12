@@ -314,8 +314,46 @@ void   setupAxes(){
         aux8 = 46;
         aux9 = 47;
     }
+    else if (pcbVersion == 7){ // reserved
+    
+    }
     else if(pcbVersion == 8){ // Open Source 1.8 Version with TB6643 chips and all thru-hole soldering for DIY crowd 
         
+        //MP1 - Right Motor
+        encoder1A = 20; // INPUT
+        encoder1B = 21; // INPUT
+        in1 = 6;        // OUTPUT
+        in2 = 4;        // OUTPUT
+        enA = 5;        // errorFlag (not used)
+
+        //MP2 - Z-axis
+        encoder2A = 19; // INPUT
+        encoder2B = 18; // INPUT
+        in3 = 7;        // OUTPUT
+        in4 = 9;        // OUTPUT
+        enB = 8;        // errorFlag (not used)
+
+        //MP3 - Left Motor
+        encoder3A = 3;   // INPUT
+        encoder3B = 2;   // INPUT
+        in5 = 11;        // OUTPUT
+        in6 = 10;        // OUTPUT
+        enC = 12;        // errorFlag (not used)
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 45;
+        aux8 = 46;
+        aux9 = 47;
+    }
+    else if(pcbVersion == 9){ // Open Source 1.7 silk screen board with TB6643 chips and all thru-hole soldering
+        // salvage board
+
         //MP1 - Right Motor
         encoder1A = 20; // INPUT
         encoder1B = 21; // INPUT
@@ -348,8 +386,44 @@ void   setupAxes(){
         aux8 = 46;
         aux9 = 47;
     }
+    else if(pcbVersion == 10){ // Separate LM298 boards for each motor.  this is the ultimate poor man's or self sufficient person's board
+        // salvage board
+
+        //MP1 - Right Motor
+        encoder1A = 20; // INPUT
+        encoder1B = 21; // INPUT
+        in1 = 6;        // OUTPUT - LM298x1 in1
+        in2 = 4;        // OUTPUT - LM298x1 in2
+        enA = 5;        // OUTPUT - LM298x1 enA
+
+        //MP2 - Z-axis
+        encoder2A = 19; // INPUT
+        encoder2B = 18; // INPUT
+        in3 = 7;        // OUTPUT - LM298x2 in1
+        in4 = 9;        // OUTPUT - LM298x2 in2
+        enB = 8;        // OUTPUT - LM298x2 enA
+
+        //MP3 - Left Motor
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
+        in5 = 11;        // OUTPUT - LM298x3 in1
+        in6 = 10;        // OUTPUT - LM298x3 in2
+        enC = 12;        // OUTPUT - LM298x3 enA
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 45;
+        aux8 = 46;
+        aux9 = 47;
+    }
     else if(pcbVersion == 11){ // TLE9201 for Rt and Lft with LM298 center channel Frankenboard
         //Franken9201 board:  Z channel now LM298;
+        
         //MP1 - Right Motor
         encoder1A = 20;  // INPUT
         encoder1B = 21;  // INPUT
