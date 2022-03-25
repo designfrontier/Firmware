@@ -10,7 +10,7 @@
     You should have received a copy of the GNU General Public License
     along with the Maslow Control Software.  If not, see <http://www.gnu.org/licenses/>.
 
-    Copyright 2014-2017 Bar Smith*/
+    Copyright 2014-2022 Bar Smith*/
 
 // This is the main maslow include file
 
@@ -37,7 +37,7 @@
 #include "MotorGearboxEncoder.h"
 #include "Axis.h"
 #include "Kinematics.h"
-#include "RingBuffer.h"
+#include "maslowRingBuffer.h"
 #include "GCode.h"
 #include "Testing.h"
 #include "Motion.h"
