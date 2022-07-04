@@ -29,9 +29,9 @@
  */
 // Holey 51.30
 
-// TLE9201 version
-// TLE5206 version
-// TB6643 version
+// TLE9201 version 1.6
+// TLE5206 version 1.3, 1.4
+// TB6643 version 1.5b
 
 #include "Maslow.h"
 #include <EEPROM.h>
@@ -76,7 +76,7 @@ void setup(){
         EEPROM[ FAKE_SERVO ] = 0;                   // force it to the 'off' value
     }
     settingsLoadFromEEprom();
-    sys.feedrate = sysSettings.maxFeed / 2.0;
+    //sys.feedrate = sysSettings.maxFeed / 2.0;  // removed 4/10/21
     setupAxes();
     settingsLoadStepsFromEEprom();
     // Set initial desired position of the machine to its current position

@@ -141,6 +141,7 @@ void   setupAxes(){
         aux7 = -1;       // unconnected
         aux8 = -1;       // unconnected
         aux9 = -1;       // unconnected
+        
     }
     else if(pcbVersion == 1){
         //PCB v1.1 Detected
@@ -270,12 +271,16 @@ void   setupAxes(){
         in6 = 5;        // OUTPUT
        
         //AUX pins
-        aux1 = 48;      // Router ON pin->HIGH
-        aux2 = 49;      // Probe INPUT
-        aux3 = 51;      // NC
-        aux4 = 50;      // Laser ON pin->HIGH
-        aux5 = 43;      // NC
-        aux6 = 44;      // NC
+        aux1 = 48;
+        aux2 = 49;
+        aux3 = 51;
+        aux4 = 50;
+        aux5 = 43;
+        aux6 = 44;
+        aux7 = 45;
+        aux8 = 46;
+        aux9 = 47;
+        Serial.print("eastbay 1.5b detected and set up");
     }
     else if (pcbVersion == 6){ // TLE9201
         //TLE9201 PCB v1.6 Detected
@@ -709,7 +714,11 @@ void setPWMPrescalers(int prescalerChoice) {
     // The upper limit to PWM frequency for TLE5206 is 1,000Hz
     //  so only '3' is valid
         prescalerChoice = 3;
-    } else if (TLE9201 || Franken9201) {
+    } else if (TB6643){
+        prescalerChoice = 1;
+    }else if (TLE9201|| Franken9201) {
+    //    prescalerChoice = 2;
+    //}
     // The upper limit to PWM frequency for TLE9201 is 20,000Hz
         prescalerChoice = constrain(prescalerChoice,2,3);
     }
@@ -743,13 +752,22 @@ void setPWMPrescalers(int prescalerChoice) {
 // Code:  TCCR3B = (TCCR3B & 0xF8) | value ;
 // —————————————————————————————-
     // and apply it
-    if (prescalerChoice >= 3) {
-      TCCR2B |= (prescalerChoice + 1); // pins 9, 10 - change to match timers3&4
+    if (prescalerChoice <= 3) {
+      TCCR2B |= prescalerChoice;  // pins   9, 10 - timer 2
+      TCCR3B |= prescalerChoice;  // pins 2, 3, 5 - timer 3
+      TCCR4B |= prescalerChoice;  // pins 6, 7, 8 - timer 4
+     
     } else {
-      TCCR2B |= prescalerChoice; // pins 9, 10
+      if (prescalerChoice == 3){
+        TCCR2B |= (prescalerChoice + 1); // pins 9, 10
+        TCCR3B |= prescalerChoice;     // pins 2, 3, 5
+        TCCR4B |= prescalerChoice;     // pins 6, 7, 8
+      }else{
+        TCCR2B |= (prescalerChoice + 2); // pins 9, 10
+        TCCR3B |= prescalerChoice;     // pins 2, 3, 5
+        TCCR4B |= prescalerChoice;     // pins 6, 7, 8
       }
-    TCCR3B |= prescalerChoice;   // pins 2, 3, 5
-    TCCR4B |= prescalerChoice;   // pins 6, 7, 8
+    }
 }
 
 
