@@ -301,8 +301,8 @@ void   setupAxes(){
         ENB = enB;
 
         //MP3 - Left Motor
-        encoder3A = 2;   // INPUT
-        encoder3B = 3;   // INPUT
+        encoder3A = 3;   // INPUT
+        encoder3B = 2;   // INPUT
         in5 = 11;        // OUTPUT - TLE9201 DIR
         in6 = 12;        // OUTPUT - TLE9201 ENABLE
         enC = 10;        // OUTPUT - TLE9201 PWM
@@ -339,8 +339,8 @@ void   setupAxes(){
         enB = 8;        // errorFlag (not used)
 
         //MP3 - Left Motor
-        encoder3A = 3;   // INPUT
-        encoder3B = 2;   // INPUT
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
         in5 = 11;        // OUTPUT
         in6 = 10;        // OUTPUT
         enC = 12;        // errorFlag (not used)
