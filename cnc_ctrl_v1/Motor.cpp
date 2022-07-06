@@ -171,8 +171,13 @@ void Motor::write(int speed, bool force){
                     digitalWrite(_pin2 , HIGH);
                 }
             } else { // reverse     
+                if (speed > 0 ){
                     digitalWrite(_pin1 , LOW);
                     analogWrite(_pin2 , speed);   
+                }else{ // speed = 0 -> brake
+                    digitalWrite(_pin1 , HIGH);
+                    digitalWrite(_pin2 , HIGH);
+                }
                   
             }
         } else if (TLE9201 || (Franken9201 && (*_motor_Name != 'Z'))) {
