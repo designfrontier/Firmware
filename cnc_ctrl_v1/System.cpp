@@ -465,6 +465,39 @@ void   setupAxes(){
         aux9 = 47;
         
     }
+	else if (pcbVersion == 8) { // CG_PCB TB6643 Detected
+        //MP1 - Right Motor
+        encoder1A = 20; // INPUT
+        encoder1B = 21; // INPUT
+        in1 = 6;        // OUTPUT
+        in2 = 4;        // OUTPUT
+        enA = 5;        // errorFlag (not used)
+
+        //MP2 - Z-axis
+        encoder2A = 19; // INPUT
+        encoder2B = 18; // INPUT
+        in3 = 7;        // OUTPUT
+        in4 = 9;        // OUTPUT
+        enB = 8;        // errorFlag (not used)
+
+        //MP3 - Left Motor
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
+        in5 = 11;        // OUTPUT
+        in6 = 10;        // OUTPUT
+        enC = 12;        // errorFlag (not used)
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 45;
+        aux8 = 46;
+        aux9 = 47;
+    }
     else { // board not recognized
         reportAlarmMessage(ALARM_BOARD_VERSION_INVALID);
         // Do we need to assure that no gpio pins are activated?
@@ -535,7 +568,6 @@ void   setupAxes(){
     leftAxis.setPIDValues(&sysSettings.KpPos, &sysSettings.KiPos, &sysSettings.KdPos, &sysSettings.propWeightPos, &sysSettings.KpV, &sysSettings.KiV, &sysSettings.KdV, &sysSettings.propWeightV);
     rightAxis.setPIDValues(&sysSettings.KpPos, &sysSettings.KiPos, &sysSettings.KdPos, &sysSettings.propWeightPos, &sysSettings.KpV, &sysSettings.KiV, &sysSettings.KdV, &sysSettings.propWeightV);
     zAxis.setPIDValues(&sysSettings.zKpPos, &sysSettings.zKiPos, &sysSettings.zKdPos, &sysSettings.zPropWeightPos, &sysSettings.zKpV, &sysSettings.zKiV, &sysSettings.zKdV, &sysSettings.zPropWeightV);
-
     // Assign AUX pins to extern variables used by functions like Spindle and Probe
     #ifdef SPINDLE_SPEED
       SpindleSpeedPin = 45;     // pwm output for controlling spindle speed
@@ -677,7 +709,6 @@ int getPCBVersion(){
     return pinCheck<8 ? pinCheck-1 : pinCheck;
 }
 
-
 //
 // PWM frequency change
 //  constrain choices to valid values
@@ -721,6 +752,8 @@ void setPWMPrescalers(int prescalerChoice) {
     //}
     // The upper limit to PWM frequency for TLE9201 is 20,000Hz
         prescalerChoice = constrain(prescalerChoice,2,3);
+    } else if (TB6643) {
+        prescalerChoice = constrain(prescalerChoice,1,3); // upper limit PWM frequency for TB6643 is 100kHz
     }
 // first must erase the bits in each TTCRxB register that control the timers prescaler
     int prescalerEraser = 7;      // this is 111 in binary and is used as an eraser

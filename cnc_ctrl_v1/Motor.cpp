@@ -44,21 +44,18 @@ int  Motor::setupMotor(const int& pwmPin, const int& pin1, const int& pin2){
     pinMode(_pin2,     OUTPUT);
 
  //stop the motor
-    digitalWrite(_pin1,    HIGH);
-    digitalWrite(_pin2,    HIGH) ;
-
-  } else if (TB6643 == true){
+    digitalWrite(_pin1,    LOW);
+    digitalWrite(_pin2,    LOW);
+    
+ } else if (TB6643 == true){
   //set pinmodes
-    //pinMode(_pwmPin,   INPUT);
     pinMode(_pin1,     OUTPUT);
     pinMode(_pin2,     OUTPUT);
 
   //stop the motor
-    digitalWrite(_pin1,    LOW);  // was HH.  pg 6 in datasheet says HH is short brake
-    digitalWrite(_pin2,    LOW);  // LL is for STOP
-    //digitalWrite(_pin1,    HIGH);
-    //digitalWrite(_pin2,    HIGH);
-  
+    digitalWrite(_pin1,    LOW);
+    digitalWrite(_pin2,    LOW);
+      
   } else if (TLE9201 == true) {
   //set pinmodes
     pinMode(_pwmPin,   OUTPUT);
@@ -89,6 +86,10 @@ void Motor::attach(){
 void Motor::detach(){
     if (_attachedState != 0) {
         if (TLE5206 == true) {
+          //stop the motor
+          digitalWrite(_pin1,    LOW);
+          digitalWrite(_pin2,    LOW) ; 
+        } else if (TB6643 == true){
           //stop the motor
           digitalWrite(_pin1,    LOW);
           digitalWrite(_pin2,    LOW) ;
