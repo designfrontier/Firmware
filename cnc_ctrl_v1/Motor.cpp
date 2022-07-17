@@ -88,23 +88,19 @@ void Motor::detach(){
         if (TLE5206 == true) {
           //stop the motor
           digitalWrite(_pin1,    LOW);
-          digitalWrite(_pin2,    LOW) ; 
+          digitalWrite(_pin2,    LOW); 
         } else if (TB6643 == true){
           //stop the motor
           digitalWrite(_pin1,    LOW);
-          digitalWrite(_pin2,    LOW) ;
-        } else if (TB6643 == true){
-          //stop the motor
-          digitalWrite(_pin1,    LOW);
-          digitalWrite(_pin2,    LOW) ;
+          digitalWrite(_pin2,    LOW);
         } else if (TLE9201 == true) {
-        //stop the motor
+          //stop the motor
           digitalWrite(_pin2,    HIGH); // TLE9201 ENABLE pin, LOW = on
           analogWrite(_pwmPin,   0);
         } else {
-          //stop the motor
+          //stop the motor for LM298
           digitalWrite(_pin1,    HIGH);
-          digitalWrite(_pin2,    LOW) ;
+          digitalWrite(_pin2,    LOW);
           digitalWrite(_pwmPin,  LOW);
         }
     }

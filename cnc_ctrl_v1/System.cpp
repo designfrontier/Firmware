@@ -323,28 +323,113 @@ void   setupAxes(){
     
     }
     else if(pcbVersion == 8){ // Open Source 1.8 Version with TB6643 chips and all thru-hole soldering for DIY crowd 
+        //timer 0 ----- pin 4 
+        //timer 1 ----- pin 11, 12, 13 
+        //timer 2 ----- pin 9, 10 
+        //timer 3 ----- pin 2, 3, 5 
+        //timer 4 ----- pin 6, 7, 8 
+        //timer 5 ----- pin 44, 45, 46
+
+        //MP1 - Right Motor
+        encoder1A = 20; // INPUT
+        encoder1B = 21; // INPUT
+        in1 = 6;        // OUTPUT
+        in2 = 4;        // OUTPUT
+        //enA = 5;        // errorFlag (not used)
+
+        //MP2 - Z-axis
+        encoder2A = 19; // INPUT
+        encoder2B = 18; // INPUT
+        in3 = 9;        // OUTPUT
+        in4 = 7;        // OUTPUT
+        //enB = 8;        // errorFlag (not used)
+
+        //MP3 - Left Motor
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
+        in5 = 11;        // OUTPUT
+        in6 = 10;        // OUTPUT
+        //enC = 12;        // errorFlag (not used)
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 44;
+        aux8 = 45;
+        aux9 = 46;
+    }
+    else if(pcbVersion == 9){ // polulu board reservation assignments are wrong below
+
+        //MP1 - Right Motor
+        encoder1A = 20; // INPUT
+        encoder1B = 21; // INPUT
+        in1 = 6;        // OUTPUT
+        //in2 = 4;        // OUTPUT
+        //enA = 5;        // errorFlag (not used)
+        in2 = 5;
+
+        //MP2 - Z-axis
+        encoder2A = 19; // INPUT
+        encoder2B = 18; // INPUT
+        in3 = 9;        // OUTPUT
+        in4 = 7;        // OUTPUT
+        //enB = 8;        // errorFlag (not used)
         
+        //MP3 - Left Motor
+        encoder3A = 2;   // INPUT
+        encoder3B = 3;   // INPUT
+        in5 = 10;        // OUTPUT
+        //in6 = 11;        // OUTPUT
+        //enC = 12;        // errorFlag (not used)
+        in6 = 8;
+
+        //AUX pins
+        aux1 = 40;
+        aux2 = 41;
+        aux3 = 42;
+        aux4 = 43;
+        aux5 = 68;
+        aux6 = 69;
+        aux7 = 44;
+        aux8 = 45;
+        aux9 = 46;
+    }
+    else if(pcbVersion == 10){ // relabeled 1.7 TB6643 PCB
         //MP1 - Right Motor
         encoder1A = 20; // INPUT
         encoder1B = 21; // INPUT
         in1 = 6;        // OUTPUT
-        in2 = 4;        // OUTPUT
-        enA = 5;        // errorFlag (not used)
+        //in2 = 4;        // OUTPUT
+        in2 = 5;
+        //enA = 5;        // errorFlag (not used)
 
-        //MP2 - Z-axis
+        //MP2 - Z-
         encoder2A = 19; // INPUT
         encoder2B = 18; // INPUT
         in3 = 7;        // OUTPUT
         in4 = 9;        // OUTPUT
-        enB = 8;        // errorFlag (not used)
-
+        //enB = 8;        // errorFlag (not used)
+//encoder2A=2;
+//encoder2B=3;
+//in3=8;
+//in4=10;
         //MP3 - Left Motor
         encoder3A = 2;   // INPUT
         encoder3B = 3;   // INPUT
-        in5 = 11;        // OUTPUT
+        //in5 = 11;        // OUTPUT
+        in5 = 8;
         in6 = 10;        // OUTPUT
-        enC = 12;        // errorFlag (not used)
+        //enC = 12;        // errorFlag (not used)
+//encoder3A = 19;
+//encoder3B=18;
+//in5=7;
+//in6=9;
 
+        
         //AUX pins
         aux1 = 40;
         aux2 = 41;
@@ -352,79 +437,9 @@ void   setupAxes(){
         aux4 = 43;
         aux5 = 68;
         aux6 = 69;
-        aux7 = 45;
-        aux8 = 46;
-        aux9 = 47;
-    }
-    else if(pcbVersion == 9){ // Open Source 1.7 silk screen board with TB6643 chips and all thru-hole soldering
-        // salvage board
-
-        //MP1 - Right Motor
-        encoder1A = 20; // INPUT
-        encoder1B = 21; // INPUT
-        in1 = 6;        // OUTPUT
-        in2 = 4;        // OUTPUT
-        enA = 5;        // errorFlag (not used)
-
-        //MP2 - Z-axis
-        encoder2A = 19; // INPUT
-        encoder2B = 18; // INPUT
-        in3 = 7;        // OUTPUT
-        in4 = 9;        // OUTPUT
-        enB = 8;        // errorFlag (not used)
-
-        //MP3 - Left Motor
-        encoder3A = 2;   // INPUT
-        encoder3B = 3;   // INPUT
-        in5 = 11;        // OUTPUT
-        in6 = 10;        // OUTPUT
-        enC = 12;        // errorFlag (not used)
-
-        //AUX pins
-        aux1 = 40;
-        aux2 = 41;
-        aux3 = 42;
-        aux4 = 43;
-        aux5 = 68;
-        aux6 = 69;
-        aux7 = 45;
-        aux8 = 46;
-        aux9 = 47;
-    }
-    else if(pcbVersion == 10){ // Separate LM298 boards for each motor.  this is the ultimate poor man's or self sufficient person's board
-        // salvage board
-
-        //MP1 - Right Motor
-        encoder1A = 20; // INPUT
-        encoder1B = 21; // INPUT
-        in1 = 6;        // OUTPUT - LM298x1 in1
-        in2 = 4;        // OUTPUT - LM298x1 in2
-        enA = 5;        // OUTPUT - LM298x1 enA
-
-        //MP2 - Z-axis
-        encoder2A = 19; // INPUT
-        encoder2B = 18; // INPUT
-        in3 = 7;        // OUTPUT - LM298x2 in1
-        in4 = 9;        // OUTPUT - LM298x2 in2
-        enB = 8;        // OUTPUT - LM298x2 enA
-
-        //MP3 - Left Motor
-        encoder3A = 2;   // INPUT
-        encoder3B = 3;   // INPUT
-        in5 = 11;        // OUTPUT - LM298x3 in1
-        in6 = 10;        // OUTPUT - LM298x3 in2
-        enC = 12;        // OUTPUT - LM298x3 enA
-
-        //AUX pins
-        aux1 = 40;
-        aux2 = 41;
-        aux3 = 42;
-        aux4 = 43;
-        aux5 = 68;
-        aux6 = 69;
-        aux7 = 45;
-        aux8 = 46;
-        aux9 = 47;
+        aux7 = 44;
+        aux8 = 45;
+        aux9 = 46;
     }
     else if(pcbVersion == 11){ // TLE9201 for Rt and Lft with LM298 center channel Frankenboard
         //Franken9201 board:  Z channel now LM298;
@@ -460,32 +475,34 @@ void   setupAxes(){
         aux4 = 43;
         aux5 = 68;
         aux6 = 69;
-        aux7 = 45; // this is spindle pwm output, but on the board it is labelled Aux 8
-        aux8 = 46;
-        aux9 = 47;
+        aux7 = 44; 
+        aux8 = 45;
+        aux9 = 46;
         
     }
-	else if (pcbVersion == 8) { // CG_PCB TB6643 Detected
+	else if (pcbVersion == 12) { // Separate LM298 boards for each motor.  this is the ultimate poor man's or self sufficient person's board
+        // salvage board
+
         //MP1 - Right Motor
         encoder1A = 20; // INPUT
         encoder1B = 21; // INPUT
-        in1 = 6;        // OUTPUT
-        in2 = 4;        // OUTPUT
-        enA = 5;        // errorFlag (not used)
+        in1 = 6;        // OUTPUT - LM298x1 in1
+        in2 = 4;        // OUTPUT - LM298x1 in2
+        enA = 5;        // OUTPUT - LM298x1 enA
 
         //MP2 - Z-axis
         encoder2A = 19; // INPUT
         encoder2B = 18; // INPUT
-        in3 = 7;        // OUTPUT
-        in4 = 9;        // OUTPUT
-        enB = 8;        // errorFlag (not used)
+        in3 = 7;        // OUTPUT - LM298x2 in1
+        in4 = 8;        // OUTPUT - LM298x2 in2
+        enB = 9;        // OUTPUT - LM298x2 enA
 
         //MP3 - Left Motor
         encoder3A = 2;   // INPUT
         encoder3B = 3;   // INPUT
-        in5 = 11;        // OUTPUT
-        in6 = 10;        // OUTPUT
-        enC = 12;        // errorFlag (not used)
+        in5 = 11;        // OUTPUT - LM298x3 in1
+        in6 = 10;        // OUTPUT - LM298x3 in2
+        enC = 12;        // OUTPUT - LM298x3 enA
 
         //AUX pins
         aux1 = 40;
@@ -637,9 +654,9 @@ int getPCBVersion(){
 *      
 *      x   x      x   x     PU  GND   GND GND -> PCB v1.8 TB6643                            = 8 open source thru-hole DIY board
 *      x   x      GND GND   PU  GND   GND PU  -> PCB v1.9                                   = 9 allocated
-*      x   x      GND GND   PU  GND   PU  GND -> PCB v1.10                                  = 10 OPEN
+*      x   x      GND GND   PU  GND   PU  GND -> PCB v1.10  TB66643 v2                      = 10 TB6643
 *      x   x      GND GND   PU  GND   PU  PU  -> PCB v1.11 TLE9201 franken board            = 11 9201 FrankenBoard (9201 for X and Y with LM298 as Z)
-*      x   x      GND GND   PU  PU    GND GND ->                      = 12
+*      x   x      GND GND   PU  PU    GND GND -> triple LM298 boards tied together          = 12 
 *      x   x      GND GND   PU  PU    GND PU  ->                      = 13
 *      x   x      GND GND   PU  PU    PU  GND ->                      = 14
 *      X   X      GND GND   PU  PU    PU  PU  ->                      = 15
@@ -694,19 +711,21 @@ int getPCBVersion(){
             break;
         case B01001: // V9  RESERVED for board version 1.9 (polulu boards)
             pinCheck &= B001001;
-            
             break;
         case B01010: // V10  RESERVED for board version 1.10 (TB6643 v2)
             pinCheck &= B001010;
             TB6643 = true;
             break;
-        case B01011: // V11  RESERVED for board version 1.11
+        case B01011: // V11  RESERVED for board version 1.11 (frankenboard)
             pinCheck &= B001011;
             Franken9201 = true;
             break;
+        case B01100: // V12 Reserved for independent setup with separate boards for each channel
+            pinCheck &= B001100;
+            break;
     }
      
-    return pinCheck<8 ? pinCheck-1 : pinCheck;
+    return pinCheck<8 ? pinCheck-1 :pinCheck; // if the board is less than 7, then 0 based, return #-1.  if above, then just the number
 }
 
 //
@@ -741,19 +760,18 @@ void setPWMPrescalers(int prescalerChoice) {
             }
     #endif
     // tailor the PWM frequency to the chip
-    if (TLE5206 || TB6643) {
-    // The upper limit to PWM frequency for TLE5206 is 1,000Hz
+    if (TLE5206) {
+    // The upper PWM frequency for TLE5206 is 1,000 Hz
     //  so only '3' is valid
         prescalerChoice = 3;
     } else if (TB6643){
+        // the nominal frequency for the TB6643 is 100,000 Hz or 100 kHz
         prescalerChoice = 1;
-    }else if (TLE9201|| Franken9201) {
+    }else if (TLE9201 || Franken9201) {
     //    prescalerChoice = 2;
     //}
     // The upper limit to PWM frequency for TLE9201 is 20,000Hz
         prescalerChoice = constrain(prescalerChoice,2,3);
-    } else if (TB6643) {
-        prescalerChoice = constrain(prescalerChoice,1,3); // upper limit PWM frequency for TB6643 is 100kHz
     }
 // first must erase the bits in each TTCRxB register that control the timers prescaler
     int prescalerEraser = 7;      // this is 111 in binary and is used as an eraser
@@ -785,7 +803,7 @@ void setPWMPrescalers(int prescalerChoice) {
 // Code:  TCCR3B = (TCCR3B & 0xF8) | value ;
 // —————————————————————————————-
     // and apply it
-    if (prescalerChoice <= 3) {
+    if (prescalerChoice < 3) {
       TCCR2B |= prescalerChoice;  // pins   9, 10 - timer 2
       TCCR3B |= prescalerChoice;  // pins 2, 3, 5 - timer 3
       TCCR4B |= prescalerChoice;  // pins 6, 7, 8 - timer 4

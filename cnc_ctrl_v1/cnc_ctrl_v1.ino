@@ -27,11 +27,17 @@
  * Edit the line "compiler.warning_level=none" to "compiler.warning_level=all"
  * and restart the IDE.
  */
-// Holey 51.30
+// Holey 51.291
 
-// TLE9201 version 1.6
+// LM298 version 1.0, 1.1, 1.2
 // TLE5206 version 1.3, 1.4
-// TB6643 version 1.5b
+// TB6643 version 1.5b (easbay)
+// TLE9201 version 1.6
+// TB6643 version 1.8 (independent)
+// 1.9 is polulu board not completed
+// 1.10 an independent TB6643 v2 board
+// Frankenshield 1.11 (this was TLE9201 for L and R with a separate LM298 as z axis
+// 1.12 is is an LM 298 triple board conglomerate.  Same chips as 1.2, but no shared chips or boards.  A separate 2 channel board per channel.
 
 #include "Maslow.h"
 #include <EEPROM.h>
