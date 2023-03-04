@@ -438,11 +438,11 @@ byte settingsStoreGlobalSetting(const byte& parameter,const float& value){
               sysSettings.sledWeight = value;
               kinematics.init();;
               break;
-        case 53:
+        case 63:
               sysSettings.zAxisUpperLimit = value;
               Serial.print(F("\r\nnew zaxis upper limit="));Serial.println(sysSettings.zAxisUpperLimit);
               break;
-        case 54:
+        case 64:
               sysSettings.zAxisLowerLimit = value;       
               Serial.print(F("\r\nnew zaxis lower limit="));Serial.println(sysSettings.zAxisLowerLimit);
               break;

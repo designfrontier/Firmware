@@ -192,8 +192,8 @@ void reportMaslowSettings() {
     Serial.print(F("$44=")); Serial.println(sysSettings.reserved2, 8);
     Serial.print(F("$45=")); Serial.println(sysSettings.chainElongationFactor, 8);
     Serial.print(F("$46=")); Serial.println(sysSettings.sledWeight, 8);
-    Serial.print(F("$53=")); Serial.println(sysSettings.zAxisUpperLimit, 8);
-    Serial.print(F("$54=")); Serial.println(sysSettings.zAxisLowerLimit, 8);
+    Serial.print(F("$63=")); Serial.println(sysSettings.zAxisUpperLimit, 8);
+    Serial.print(F("$64=")); Serial.println(sysSettings.zAxisLowerLimit, 8);
     Serial.print(F("$60=")); Serial.println(sysSettings.spindleMin, 8);
     Serial.print(F("$61=")); Serial.println(sysSettings.spindleMax, 8);
 
@@ -245,8 +245,8 @@ void reportMaslowSettings() {
     Serial.print(F(" (reserved1, deg)\r\n$44="));Serial.print(sysSettings.reserved2,8);
     Serial.print(F(" (reserved2, mm)\r\n$45=")); Serial.print(sysSettings.chainElongationFactor,8);
     Serial.print(F(" (chain stretch factor, m/m/N)\r\n$46=")); Serial.print(sysSettings.sledWeight,8);
-    Serial.print(F(" (Sled Weight, N)\r\n$53=")); Serial.print(sysSettings.zAxisUpperLimit,8);
-    Serial.print(F(" (soft Z axis Upper limit, N)\r\n$54=")); Serial.print(sysSettings.zAxisLowerLimit,8);
+    Serial.print(F(" (Sled Weight, N)\r\n$63=")); Serial.print(sysSettings.zAxisUpperLimit,8);
+    Serial.print(F(" (soft Z axis Upper limit, N)\r\n$64=")); Serial.print(sysSettings.zAxisLowerLimit,8);
     Serial.print(F(" (soft Z axis Lower limit, N)\r\n$60=")); Serial.print(sysSettings.spindleMin,8);
     Serial.print(F(" (Spindle min, N)\r\n$61=")); Serial.print(sysSettings.spindleMax,8);
     Serial.print(F(" (Spindle max, N)\r\n"));
