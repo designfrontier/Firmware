@@ -17,3 +17,4 @@ simduino
 obj-x86_64-apple-darwin17.4.0
 .pio/build/megaatmega2560/idedata.json
 *.checksum
+.pio/build/project.checksum
