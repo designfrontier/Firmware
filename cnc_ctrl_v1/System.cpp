@@ -334,21 +334,21 @@ void   setupAxes(){
         encoder1A = 20; // INPUT
         encoder1B = 21; // INPUT
         in1 = 6;        // OUTPUT
-        in2 = 4;        // OUTPUT
+        in2 = 5;        // OUTPUT
         //enA = 5;        // errorFlag (not used)
 
         //MP2 - Z-axis
-        encoder2A = 19; // INPUT
-        encoder2B = 18; // INPUT
-        in3 = 9;        // OUTPUT
+        encoder2A = 18; // INPUT
+        encoder2B = 19; // INPUT
+        in3 = 8;        // OUTPUT
         in4 = 7;        // OUTPUT
         //enB = 8;        // errorFlag (not used)
 
         //MP3 - Left Motor
-        encoder3A = 2;   // INPUT
-        encoder3B = 3;   // INPUT
-        in5 = 11;        // OUTPUT
-        in6 = 10;        // OUTPUT
+        encoder3A = 3;   // INPUT
+        encoder3B = 2;   // INPUT
+        in5 = 10;        // OUTPUT
+        in6 = 9;        // OUTPUT
         //enC = 12;        // errorFlag (not used)
 
         //AUX pins
@@ -403,31 +403,22 @@ void   setupAxes(){
         encoder1A = 20; // INPUT
         encoder1B = 21; // INPUT
         in1 = 6;        // OUTPUT
-        //in2 = 4;        // OUTPUT
-        in2 = 5;
+        in2 = 5;        // OUTPUT
         //enA = 5;        // errorFlag (not used)
 
-        //MP2 - Z-
-        encoder2A = 19; // INPUT
-        encoder2B = 18; // INPUT
-        in3 = 7;        // OUTPUT
-        in4 = 9;        // OUTPUT
+        //MP2 - Z-axis
+        encoder2A = 18; // INPUT
+        encoder2B = 19; // INPUT
+        in3 = 8;        // OUTPUT
+        in4 = 7;        // OUTPUT
         //enB = 8;        // errorFlag (not used)
-//encoder2A=2;
-//encoder2B=3;
-//in3=8;
-//in4=10;
+
         //MP3 - Left Motor
         encoder3A = 2;   // INPUT
         encoder3B = 3;   // INPUT
-        //in5 = 11;        // OUTPUT
-        in5 = 8;
-        in6 = 10;        // OUTPUT
+        in5 = 10;        // OUTPUT
+        in6 = 9;        // OUTPUT
         //enC = 12;        // errorFlag (not used)
-//encoder3A = 19;
-//encoder3B=18;
-//in5=7;
-//in6=9;
 
         
         //AUX pins

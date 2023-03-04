@@ -105,15 +105,17 @@ void settingsReset() {
     sysSettings.fPWM = 3;   // byte fPWM; // 490 hz.9201 and 6643 can      1 go much faster , so a 2 or 1 would work.
     sysSettings.leftChainTolerance = 0.0;    // float leftChainTolerance;  4 
     sysSettings.rightChainTolerance = 0.0;    // float rightChainTolerance;4 -
-    sysSettings.positionErrorLimit = 2.0;  // float positionErrorLimit;    4
-    sysSettings.zAxisUpperLimit = NAN; // float zAxisUpperLimit            4
-    sysSettings.zAxisLowerLimit = NAN;  // float zAxisLowerLimit           4
+    sysSettings.positionErrorLimit = 2.0;  // float positionErrorLimit;    4 // position error alarm
     sysSettings.chainElongationFactor = 8.1E-6; // m/m/N                   4
     sysSettings.sledWeight = 11.6*9.8; // Newtons. For a sled with one ring4 kit, one Rigid 2200 router and two 2.35kg bricks on a 5/8" thick mdf 18" diameter base.
+    sysSettings.reserved1 = 0; // degree error offset                      4 float
+    sysSettings.reserved2 = 0; // distance error offset mm                 4 float
+    sysSettings.zAxisUpperLimit = 100; // float zAxisUpperLimit   mm       4 
+    sysSettings.zAxisLowerLimit = -100;  // float zAxisLowerLimit          4
     sysSettings.spindleMin = 4000;                                   //    2
     sysSettings.spindleMax = 24000;                                  //    2
     sysSettings.eepromValidData = EEPROMVALIDDATA; // byte eepromValidData;1
-}        // 36 * 4 bytes, 6* 2 bytes, 7* 1 byte = 144+12+7= 163 bytes
+}        // 38 * 4 bytes, 6* 2 bytes, 7* 1 byte = 152+12+7= 171 bytes
 
 void settingsWipe(byte resetType){
   /*
@@ -431,6 +433,14 @@ byte settingsStoreGlobalSetting(const byte& parameter,const float& value){
         case 46:
               sysSettings.sledWeight = value;
               kinematics.init();;
+              break;
+        case 53:
+              sysSettings.zAxisUpperLimit = (float)value;
+              Serial.print(F("\r\nnew zaxis upper limit="));Serial.print(sysSettings.zAxisUpperLimit);
+              break;
+        case 54:
+              sysSettings.zAxisLowerLimit = (float)value;       
+              Serial.print(F("\r\nnew zaxis lower limit="));Serial.print(sysSettings.zAxisLowerLimit);
               break;
         case 60:
               sysSettings.spindleMin = (int)value;
