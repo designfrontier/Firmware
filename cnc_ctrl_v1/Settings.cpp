@@ -72,7 +72,7 @@ void settingsReset() {
     sysSettings.sledHeight = 139.0;  // float sledHeight;                  4 
     sysSettings.sledCG = 79.0;   // float sledCG;                          4 -
     sysSettings.kinematicsType = 1;      // byte kinematicsType;           1
-    sysSettings.rotationDiskRadius = 250.0;  // float rotationDiskRadius;  1
+    sysSettings.rotationDiskRadius = 250.0;  // float rotationDiskRadius;  4
     sysSettings.axisDetachTime = 2000;   // int axisDetachTime;            2
     sysSettings.chainLength = 3360;   // int maximum length of chain;      2
     sysSettings.originalChainLength = 1651;   // int originalChainLength;  2
@@ -83,7 +83,7 @@ void settingsReset() {
     sysSettings.spindleAutomateType = SPEED_CONTROL_RELAY_ACTIVE_HIGH;  // 1 bool spindleAutomate;
     sysSettings.maxZRPM = 126.0;  // float maxZRPM; default was 12.6       4
     sysSettings.zDistPerRot = 3.17;   // float zDistPerRot;                4
-    sysSettings.zEncoderSteps = 7560.0; // float zEncoderSteps; (old motor - 600 for high speed motor            4 bits
+    sysSettings.zEncoderSteps = 7560.0; // float zEncoderSteps; (old motor - 600 for high speed motor            4 bytes
     sysSettings.KpPos = 1300.0; // float KpPos;                            4 -
     sysSettings.KiPos = 0.0;    // float KiPos;                            4
     sysSettings.KdPos = 34.0;   // float KdPos;                            4
@@ -115,7 +115,7 @@ void settingsReset() {
     sysSettings.spindleMin = 4000;                                   //    2
     sysSettings.spindleMax = 24000;                                  //    2
     sysSettings.eepromValidData = EEPROMVALIDDATA; // byte eepromValidData;1
-}        // 38 * 4 bytes, 6* 2 bytes, 7* 1 byte = 152+12+7= 171 bytes
+}        // 39 * 4 bytes, 6* 2 bytes, 6* 1 byte = 152+12+7= 174 bytes
 
 void settingsWipe(byte resetType){
   /*
@@ -123,16 +123,19 @@ void settingsWipe(byte resetType){
   this
   */
   if (bit_istrue(resetType, SETTINGS_RESTORE_SETTINGS)){
+    Serial.println(F("Wiping system settings only to restore."));   
     for (size_t i = 340 ; i < sizeof(sysSettings) + 340 ; i++) {
       EEPROM.write(i, 0);
     }
   }
   else if (bit_istrue(resetType, SETTINGS_RESTORE_MASLOW)){
+    Serial.println(F("Wiping system controller settings to restore."));
     for (size_t i = 300 ; i < sizeof(sysSettings) + 340; i++) {
       EEPROM.write(i, 0);
     }
   }
   else if (bit_istrue(resetType, SETTINGS_RESTORE_ALL)){
+    Serial.println(F("Wiping ALL settings to restore."));
     for (size_t i = 0 ; i < EEPROM.length() ; i++) {
       EEPROM.write(i, 0);
     }
@@ -145,6 +148,7 @@ void settingsSaveToEEprom(){
 
     Settings are stored starting at address 340 all the way up.
     */
+    Serial.println(F("Change in setting, rewriting EEPROM"));
     settingsVersion_t settingsVersionStruct = {SETTINGSVERSION, EEPROMVALIDDATA};
     EEPROM.put(300, settingsVersionStruct);
     EEPROM.put(340, sysSettings);
@@ -435,12 +439,12 @@ byte settingsStoreGlobalSetting(const byte& parameter,const float& value){
               kinematics.init();;
               break;
         case 53:
-              sysSettings.zAxisUpperLimit = (float)value;
-              Serial.print(F("\r\nnew zaxis upper limit="));Serial.print(sysSettings.zAxisUpperLimit);
+              sysSettings.zAxisUpperLimit = value;
+              Serial.print(F("\r\nnew zaxis upper limit="));Serial.println(sysSettings.zAxisUpperLimit);
               break;
         case 54:
-              sysSettings.zAxisLowerLimit = (float)value;       
-              Serial.print(F("\r\nnew zaxis lower limit="));Serial.print(sysSettings.zAxisLowerLimit);
+              sysSettings.zAxisLowerLimit = value;       
+              Serial.print(F("\r\nnew zaxis lower limit="));Serial.println(sysSettings.zAxisLowerLimit);
               break;
         case 60:
               sysSettings.spindleMin = (int)value;

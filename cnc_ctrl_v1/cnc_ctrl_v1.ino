@@ -82,7 +82,9 @@ void setup(){
         EEPROM[ FAKE_SERVO ] = 0;                   // force it to the 'off' value
     }
     settingsLoadFromEEprom();
-    //sys.feedrate = sysSettings.maxFeed / 2.0;  // removed 4/10/21
+    // if (sys.feedrate == 0){
+    //    sys.feedrate = sysSettings.maxFeed * 3 / 4;  // removed 4/10/21
+    // }
     setupAxes();
     settingsLoadStepsFromEEprom();
     // Set initial desired position of the machine to its current position
