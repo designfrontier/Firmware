@@ -26,10 +26,10 @@
 
 language: python
 python:
-    - "2.7"
+    - "3.8"
 
 install:
-    - pip install -U platformio==3.5.3
+    - pip install -U platformio==3.8.10
 
 script:
     - platformio run
