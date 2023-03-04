@@ -13,7 +13,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with the Maslow Control Software.  If not, see <http://www.gnu.org/licenses/>.
 
-Copyright 2014-2017 Bar Smith*/
+Copyright 2014-2023 Bar Smith*/
 
 // This file contains all the functions used to receive and parse the gcode
 // commands
@@ -377,7 +377,7 @@ byte  executeBcodeLine(const String& gcodeLine){
 
         if(!isnan(zAxis.read())){
 
-          settingsStoreGlobalSetting(byte(43), zAxis.read());
+          settingsStoreGlobalSetting(byte(53), zAxis.read());
 
           Serial.print(F("Upper limit set to: "));
           Serial.println(isnan(sysSettings.zAxisUpperLimit) ? F("   "): String(sysSettings.zAxisUpperLimit / sys.inchesToMMConversion));
@@ -397,7 +397,7 @@ byte  executeBcodeLine(const String& gcodeLine){
           //The B18 sets the current Z position as Lower Limit for zAxis
 
           if(!isnan(zAxis.read())){
-            settingsStoreGlobalSetting(byte(44), zAxis.read());
+            settingsStoreGlobalSetting(byte(54), zAxis.read());
 
             Serial.print(F("Lower limit set to: "));
             Serial.println(isnan(sysSettings.zAxisLowerLimit) ? F("   "): String(sysSettings.zAxisLowerLimit / sys.inchesToMMConversion));
@@ -415,8 +415,8 @@ byte  executeBcodeLine(const String& gcodeLine){
         if(gcodeLine.substring(0, 3) == "B19"){
           //The B19 clears limits for zAxis
 
-          settingsStoreGlobalSetting(byte(43), NAN);
-          settingsStoreGlobalSetting(byte(44), NAN);
+          settingsStoreGlobalSetting(byte(53), NAN);
+          settingsStoreGlobalSetting(byte(54), NAN);
 
           
           Serial.println(F("Z Axis Limits Cleared"));

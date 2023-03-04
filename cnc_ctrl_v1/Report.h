@@ -13,7 +13,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with the Maslow Control Software.  If not, see <http://www.gnu.org/licenses/>.
 
-Copyright 2014-2017 Bar Smith*/
+Copyright 2014-2023 Bar Smith*/
 
 // This file contains the functions for outgoing Serial responses
 

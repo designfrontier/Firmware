@@ -13,7 +13,7 @@
     You should have received a copy of the GNU General Public License
     along with the Makesmith Control Software.  If not, see <http://www.gnu.org/licenses/>.
     
-    Copyright 2014-2017 Bar Smith*/
+    Copyright 2014-2023 Bar Smith*/
     
     #ifndef Motor_h
     #define Motor_h

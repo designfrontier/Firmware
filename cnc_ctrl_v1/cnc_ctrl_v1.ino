@@ -8,7 +8,7 @@
     You should have received a copy of the GNU General Public License
     along with the Maslow Control Software.  If not, see <http://www.gnu.org/licenses/>.
 
-    Copyright 2014-2022 Bar Smith*/
+    Copyright 2014-2023 Bar Smith*/
 
 
 /* To the projects contributers:
@@ -35,7 +35,7 @@
 // TLE9201 version 1.6
 // TB6643 version 1.8 (independent)
 // 1.9 is polulu board not completed
-// 1.10 an independent TB6643 v2 board
+// 1.10 an independent TB6643 alpha board
 // Frankenshield 1.11 (this was TLE9201 for L and R with a separate LM298 as z axis
 // 1.12 is is an LM 298 triple board conglomerate.  Same chips as 1.2, but no shared chips or boards.  A separate 2 channel board per channel.
 
