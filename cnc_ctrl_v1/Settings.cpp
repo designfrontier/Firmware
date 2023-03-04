@@ -419,11 +419,11 @@ byte settingsStoreGlobalSetting(const byte& parameter,const float& value){
               sysSettings.positionErrorLimit = value;
               break;
         case 43:
-              sysSettings.reserved1 = value;
+              sysSettings.reserved1 = value;  // this is the beam tilt
               kinematics.init();
               break;
         case 44:
-              sysSettings.reserved2 = value;
+              sysSettings.reserved2 = value;  //this is some offset in mm
               kinematics.init();
               break;
         case 45:

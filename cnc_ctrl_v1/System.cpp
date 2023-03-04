@@ -335,21 +335,21 @@ void   setupAxes(){
         encoder1B = 21; // INPUT
         in1 = 6;        // OUTPUT
         in2 = 5;        // OUTPUT
-        //enA = 5;        // errorFlag (not used)
+        //enA = 4;        // errorFlag (not used)
 
         //MP2 - Z-axis
         encoder2A = 18; // INPUT
         encoder2B = 19; // INPUT
         in3 = 8;        // OUTPUT
         in4 = 7;        // OUTPUT
-        //enB = 8;        // errorFlag (not used)
+        //enB = ;        // errorFlag (not used)
 
         //MP3 - Left Motor
         encoder3A = 3;   // INPUT
         encoder3B = 2;   // INPUT
         in5 = 10;        // OUTPUT
         in6 = 9;        // OUTPUT
-        //enC = 12;        // errorFlag (not used)
+        //enC = 11;        // errorFlag (not used)
 
         //AUX pins
         aux1 = 40;
@@ -377,7 +377,7 @@ void   setupAxes(){
         encoder2B = 18; // INPUT
         in3 = 9;        // OUTPUT
         in4 = 7;        // OUTPUT
-        //enB = 8;        // errorFlag (not used)
+        //enB = ;        // errorFlag (not used)
         
         //MP3 - Left Motor
         encoder3A = 2;   // INPUT
@@ -404,21 +404,21 @@ void   setupAxes(){
         encoder1B = 21; // INPUT
         in1 = 6;        // OUTPUT
         in2 = 5;        // OUTPUT
-        //enA = 5;        // errorFlag (not used)
+        //enA = 4;        // errorFlag (not used)
 
         //MP2 - Z-axis
         encoder2A = 18; // INPUT
         encoder2B = 19; // INPUT
         in3 = 8;        // OUTPUT
         in4 = 7;        // OUTPUT
-        //enB = 8;        // errorFlag (not used)
+        //enB = ;        // errorFlag (not used)
 
         //MP3 - Left Motor
         encoder3A = 2;   // INPUT
         encoder3B = 3;   // INPUT
         in5 = 10;        // OUTPUT
         in6 = 9;        // OUTPUT
-        //enC = 12;        // errorFlag (not used)
+        //enC = 11;        // errorFlag (not used)
 
         
         //AUX pins
@@ -478,22 +478,22 @@ void   setupAxes(){
         encoder1A = 20; // INPUT
         encoder1B = 21; // INPUT
         in1 = 6;        // OUTPUT - LM298x1 in1
-        in2 = 4;        // OUTPUT - LM298x1 in2
-        enA = 5;        // OUTPUT - LM298x1 enA
+        in2 = 4;        // OUTPUT - LM298x1 in2 (980 hz)
+        enA = 5;        // OUTPUT - LM298x1 enA pwm
 
         //MP2 - Z-axis
         encoder2A = 19; // INPUT
         encoder2B = 18; // INPUT
         in3 = 7;        // OUTPUT - LM298x2 in1
         in4 = 8;        // OUTPUT - LM298x2 in2
-        enB = 9;        // OUTPUT - LM298x2 enA
+        enB = 9;        // OUTPUT - LM298x2 enA / B pwm
 
         //MP3 - Left Motor
         encoder3A = 2;   // INPUT
         encoder3B = 3;   // INPUT
-        in5 = 11;        // OUTPUT - LM298x3 in1
-        in6 = 10;        // OUTPUT - LM298x3 in2
-        enC = 12;        // OUTPUT - LM298x3 enA
+        in5 = 10;        // OUTPUT - LM298x3 in1
+        in6 = 11;        // OUTPUT - LM298x3 in2
+        enC = 12;        // OUTPUT - LM298x3 enA / C pwm
 
         //AUX pins
         aux1 = 40;
