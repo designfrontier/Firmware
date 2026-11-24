@@ -21,3 +21,4 @@ obj-x86_64-apple-darwin17.4.0
 .pio/
 sim/out/
 sim/harness
+sim/__pycache__/

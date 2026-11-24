@@ -3,6 +3,7 @@
 //
 // usage: harness <firmware.elf> <simTrace addr> <__brkval addr> <setup.gcode> <job.gcode> <out prefix>
 //        [wait|buffered] [stop-after-seconds] [max-seconds]
+// env: HOST_GAP_MS waits that long after each ok before sending; DEBUG_FROM/DEBUG_TO (s) print probes.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +36,7 @@ static lines_t setup, job;
 static int phase;              // 0 boot, 1 setup, 2 job, 3 draining after job, 4 done
 static int nextLine, inflight[4096], inflightHead, inflightTail, inflightBytes;
 static int buffered;
+static uint64_t hostGap, sendAfter;
 static uint64_t jobStart, jobEnd, lastMotion, stopAt, maxCycles, stopSent;
 static char outLine[512];
 static int outLen;
@@ -47,6 +49,7 @@ static uint64_t overruns, missed, idles, moveTicks, lateMax;
 static int inMove, stepSinceIsr, parsed;
 static uint16_t minSp = 0xFFFF, maxBrk;
 static uint64_t isrHist[11];
+static uint64_t cliStart, cliMax, debugFrom, debugTo, stepsAfterStop, lastStepAfterStop;
 
 static void readLines(const char *path, lines_t *l) {
     FILE *f = fopen(path, "r");
@@ -72,6 +75,7 @@ static double ms(uint64_t cycles) { return cycles * 1000.0 / HZ; }
 static void sendNext(void) {
     lines_t *l = phase == 1 ? &setup : &job;
     if (phase != 1 && phase != 2) return;
+    if (avr->cycle < sendAfter) return;
     while (nextLine < l->n) {
         int len = strlen(l->v[nextLine]) + 1;
         int count = inflightHead - inflightTail;
@@ -88,12 +92,14 @@ static void sendNext(void) {
 static void onLine(void) {
     outLine[outLen] = 0;
     fprintf(logf, "%.3f %s\n", ms(avr->cycle) / 1000.0, outLine);
+    if (debugFrom && avr->cycle >= debugFrom && avr->cycle <= debugTo) fprintf(stderr, "%.3f < %s\n", ms(avr->cycle), outLine);
     if (!strncmp(outLine, "ALARM", 5)) alarms++;
     if (!strncmp(outLine, "error", 5)) errors++;
     if (!strcmp(outLine, "ok")) {
         okCount++;
         if (phase == 0) { phase = 1; nextLine = 0; }
         else if (inflightHead != inflightTail) inflightBytes -= inflight[inflightTail++ & 4095];
+        if (phase == 2) sendAfter = avr->cycle + hostGap;
         if (phase == 1 && nextLine >= setup.n && inflightHead == inflightTail) { phase = 2; nextLine = 0; }
         if (phase == 2 && nextLine >= job.n && inflightHead == inflightTail) phase = 3;
     }
@@ -121,6 +127,8 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
     int counting = phase >= 2 && jobStart;
     uint16_t brk = a->data[brkAddr] | (a->data[brkAddr + 1] << 8);
     if (brk > maxBrk) maxBrk = brk;
+    if (debugFrom && now >= debugFrom && now <= debugTo && v != ISR_START && v != ISR_END)
+        fprintf(stderr, "%.3f mark %d\n", ms(now), v);
     switch (v) {
     case ISR_START:
         isrStart = now;
@@ -141,11 +149,12 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         uint64_t late = now - lastIsr;
         stepSinceIsr = 1;
         lastMotion = now;
+        if (stopSent) stepsAfterStop++, lastStepAfterStop = now - stopSent;
         if (counting) {
             maxInto(&stepMax, &stepSum, &stepN, c);
             if (late > lateMax) lateMax = late;
         }
-        fprintf(tracef, "%llu,%.5f,%.5f,%.5f,s\n", (unsigned long long)now, readFloat(traceAddr),
+        if (jobStart) fprintf(tracef, "%llu,%.5f,%.5f,%.5f,s\n", (unsigned long long)now, readFloat(traceAddr),
                 readFloat(traceAddr + 4), readFloat(traceAddr + 8));
         break;
     }
@@ -162,7 +171,7 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         if (inMove) inMove--;
         stepSinceIsr = 1;
         lastMotion = now;
-        fprintf(tracef, "%llu,%.5f,%.5f,%.5f,e\n", (unsigned long long)now, readFloat(traceAddr),
+        if (jobStart) fprintf(tracef, "%llu,%.5f,%.5f,%.5f,e\n", (unsigned long long)now, readFloat(traceAddr),
                 readFloat(traceAddr + 4), readFloat(traceAddr + 8));
         break;
     case PLAN_START: planStart = now; planIsr = isrTotal; break;
@@ -173,7 +182,7 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
     case IDLE:
         lastMotion = now;
         if (counting) idles++;
-        fprintf(tracef, "%llu,%.5f,%.5f,%.5f,i\n", (unsigned long long)now, readFloat(traceAddr),
+        if (jobStart) fprintf(tracef, "%llu,%.5f,%.5f,%.5f,i\n", (unsigned long long)now, readFloat(traceAddr),
                 readFloat(traceAddr + 4), readFloat(traceAddr + 8));
         break;
     }
@@ -188,6 +197,8 @@ int main(int argc, char **argv) {
     buffered = argc > 7 && !strcmp(argv[7], "buffered");
     double stopS = argc > 8 ? atof(argv[8]) : 0;
     maxCycles = (argc > 9 ? atof(argv[9]) : 3600) * HZ;
+    if (getenv("HOST_GAP_MS")) hostGap = atof(getenv("HOST_GAP_MS")) * HZ / 1000;
+    if (getenv("DEBUG_FROM")) debugFrom = atof(getenv("DEBUG_FROM")) * HZ, debugTo = atof(getenv("DEBUG_TO")) * HZ;
 
     char path[1024];
     snprintf(path, sizeof path, "%s.log", argv[6]); logf = fopen(path, "w");
@@ -214,6 +225,12 @@ int main(int argc, char **argv) {
         state = avr_run(avr);
         uint16_t sp = avr->data[R_SPL] | (avr->data[R_SPH] << 8);
         if (sp < minSp && avr->cycle > 1000) minSp = sp;
+        if (!avr->sreg[S_I]) { if (!cliStart) cliStart = avr->cycle; }
+        else if (cliStart) {
+            if (jobStart && !jobEnd && avr->cycle - cliStart > cliMax) cliMax = avr->cycle - cliStart;
+            cliStart = 0;
+        }
+        if (sendAfter && avr->cycle >= sendAfter) { sendAfter = 0; sendNext(); }
         while (xon && inqTail != inqHead) { avr_raise_irq(uartIn, inq[inqTail++]); inqTail &= 0xFFFF; }
         if (stopS > 0 && jobStart && !stopSent && avr->cycle >= jobStart + stopS * HZ) {
             stopSent = avr->cycle;
@@ -231,6 +248,9 @@ int main(int argc, char **argv) {
     printf("state %d, simulated %.2f s, job lines sent %d/%d, oks %ld, alarms %ld, errors %ld\n", state,
            ms(avr->cycle) / 1000, nextLine, job.n, okCount, alarms, errors);
     printf("job time %.2f s%s\n", ms(jobEnd - jobStart) / 1000, stopSent ? " (stopped with !)" : "");
+    if (stopSent)
+        printf("after !: %llu setpoint updates, the last %.3f ms after it\n", (unsigned long long)stepsAfterStop,
+               ms(lastStepAfterStop));
     printf("isr (pid%s) ms: mean %.3f max %.3f  (%llu ticks)\n", stepN && isrMax > stepMax ? " + executor" : "",
            isrN ? ms(isrSum / isrN) : 0, ms(isrMax), (unsigned long long)isrN);
     printf("motion step ms: mean %.3f max %.3f  (%llu steps)\n", stepN ? ms(stepSum / stepN) : 0, ms(stepMax),
@@ -244,6 +264,8 @@ int main(int argc, char **argv) {
            (unsigned long long)planN);
     printf("ticks in moves %llu, missed %llu, overruns %llu, idle events %llu\n", (unsigned long long)moveTicks,
            (unsigned long long)missed, (unsigned long long)overruns, (unsigned long long)idles);
+    printf("longest stretch with interrupts off ms: %.3f (the UART overruns past ~0.52 ms of 57600 baud input)\n",
+           ms(cliMax));
     printf("isr histogram (%% of tick, 10%% bins):");
     for (int i = 0; i < 11; i++) printf(" %llu", (unsigned long long)isrHist[i]);
     printf("\nmin SP 0x%04x, max heap end 0x%04x, stack+heap free margin %d bytes\n", minSp, maxBrk,
