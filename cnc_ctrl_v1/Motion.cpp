@@ -78,6 +78,7 @@ int   coordinatedMove(const float& xEnd, const float& yEnd, const float& zEnd, f
     direction, the tool moves to the target in a straight line. This function is used by the G00 
     and G01 commands. The units at this point should all be in mm or mm per minute*/
     
+    SIM_MARK(SIM_MOVE_START);
     float  xStartingLocation = sys.xPosition;
     float  yStartingLocation = sys.yPosition;
     float  zStartingLocation = zAxis.read();  // I don't know why we treat the zaxis differently
@@ -128,6 +129,7 @@ int   coordinatedMove(const float& xEnd, const float& yEnd, const float& zEnd, f
         #endif
         //if last movment was performed start the next
         if (!movementUpdated) {
+            SIM_MARK(SIM_STEP_START);
             //find the target point for this step
             // This section ~20us
             sys.xPosition +=  xStepSize;
@@ -147,13 +149,15 @@ int   coordinatedMove(const float& xEnd, const float& yEnd, const float& zEnd, f
             }
             
             movementUpdate();
+            SIM_TRACE(sys.xPosition, sys.yPosition, zPosition);
+            SIM_MARK(SIM_STEP_END);
             
             //increment the number of steps taken
             numberOfStepsTaken++;
             
             // Run realtime commands
             execSystemRealtime();
-            if (sys.stop){return 1;}
+            if (sys.stop){SIM_MARK(SIM_MOVE_END); return 1;}
         }
     }
     #if misloopDebug > 0
@@ -169,6 +173,8 @@ int   coordinatedMove(const float& xEnd, const float& yEnd, const float& zEnd, f
     
     sys.xPosition = xEnd;
     sys.yPosition = yEnd;
+    SIM_TRACE(xEnd, yEnd, zPosition);
+    SIM_MARK(SIM_MOVE_END);
     
     return 1;
     
@@ -237,6 +243,7 @@ int   arc(const float& X1, const float& Y1, const float& Z1, const float& X2, co
     
     */
     
+    SIM_MARK(SIM_MOVE_START);
     // Compute geometry.
     float pi                     =  3.1415;
     float radius                 =  sqrt( sq(centerX - X1) + sq(centerY - Y1) ); 
@@ -337,7 +344,7 @@ int   arc(const float& X1, const float& Y1, const float& Z1, const float& X2, co
         
         //if last movement was performed start the next one
         if (!movementUpdated){
-            
+            SIM_MARK(SIM_STEP_START);
             degreeComplete = float(numberOfStepsTaken)/float(finalNumberOfSteps);
             
             angleNow = startingAngle + theta*degreeComplete;
@@ -354,10 +361,12 @@ int   arc(const float& X1, const float& Y1, const float& Z1, const float& X2, co
               zAxis.write(zPosition);
             }
             movementUpdate();
+            SIM_TRACE(sys.xPosition, sys.yPosition, zPosition);
+            SIM_MARK(SIM_STEP_END);
             
             // Run real-time commands.
             execSystemRealtime();
-            if (sys.stop){return 1;}
+            if (sys.stop){SIM_MARK(SIM_MOVE_END); return 1;}
             numberOfStepsTaken++;
         }
     }
@@ -374,6 +383,8 @@ int   arc(const float& X1, const float& Y1, const float& Z1, const float& X2, co
     
     sys.xPosition = X2;
     sys.yPosition = Y2;
+    SIM_TRACE(X2, Y2, zPosition);
+    SIM_MARK(SIM_MOVE_END);
     
     return 1;
 }

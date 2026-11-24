@@ -48,5 +48,6 @@
 #include "NutsAndBolts.h"
 #include "System.h"
 #include "SimavrSerial.h"
+#include "Sim.h"
 
 #endif

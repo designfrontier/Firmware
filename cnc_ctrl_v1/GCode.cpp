@@ -771,6 +771,7 @@ byte  interpretCommandString(String& cmdString){
 void gcodeExecuteLoop(){
   byte status;
   if (incSerialBuffer.numberOfLines() > 0){
+      SIM_MARK(SIM_LINE_START);
       incSerialBuffer.prettyReadLine(readyCommandString);
       sanitizeCommandString(readyCommandString);
       status = interpretCommandString(readyCommandString);
@@ -778,6 +779,7 @@ void gcodeExecuteLoop(){
 
       // Get next line of GCode
       if (!sys.stop){reportStatusMessage(status);}
+      SIM_MARK(SIM_LINE_END);
   }
 }
 

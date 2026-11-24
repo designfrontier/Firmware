@@ -63,6 +63,10 @@ Axis zAxis;
 // going to be reused?
 Kinematics kinematics;
 
+#ifdef SIM_PROBE
+volatile simTrace_t simTrace;
+#endif
+
 void setup(){
     Serial.begin(57600);
     Serial.print(F("PCB v1."));
@@ -107,6 +111,7 @@ void setup(){
 }
 
 void runsOnATimer(){
+    SIM_MARK(SIM_ISR_START);
     #if misloopDebug > 0
     if (inMovementLoop && !movementUpdated){
         movementFail = true;
@@ -116,6 +121,7 @@ void runsOnATimer(){
     leftAxis.computePID();
     rightAxis.computePID();
     zAxis.computePID();
+    SIM_MARK(SIM_ISR_END);
 }
 
 void loop(){
