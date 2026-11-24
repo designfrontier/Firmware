@@ -111,7 +111,17 @@ void setup(){
 }
 
 void runsOnATimer(){
+    static volatile bool inTick = false;
+    if (inTick){
+        SIM_MARK(SIM_TICK_OVERRUN);
+        return;
+    }
+    inTick = true;
     SIM_MARK(SIM_ISR_START);
+
+    // The tick takes milliseconds: let the encoder and serial interrupts in (Encoder::read() did anyway)
+    byte sreg = SREG;
+    sei();
     #if misloopDebug > 0
     if (inMovementLoop && !movementUpdated){
         movementFail = true;
@@ -121,7 +131,10 @@ void runsOnATimer(){
     leftAxis.computePID();
     rightAxis.computePID();
     zAxis.computePID();
+    plannerTick();
+    SREG = sreg;
     SIM_MARK(SIM_ISR_END);
+    inTick = false;
 }
 
 void loop(){

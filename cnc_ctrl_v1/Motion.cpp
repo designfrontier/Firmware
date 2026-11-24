@@ -26,6 +26,7 @@ volatile bool  movementUpdated  =  false;
 
 void initMotion(){
     // Called on startup or after a stop command
+    plannerReset();
     leftAxis.stop();
     rightAxis.stop();
     if(sysSettings.zAxisAttached){
@@ -69,116 +70,6 @@ void movementUpdate(){
   movementUpdated = true;
 }
 
-
-// why does this return anything
-int   coordinatedMove(const float& xEnd, const float& yEnd, const float& zEnd, float MMPerMin){
-    
-    /*The move() function moves the tool in a straight line to the position (xEnd, yEnd) at 
-    the speed moveSpeed. Movements are correlated so that regardless of the distances moved in each 
-    direction, the tool moves to the target in a straight line. This function is used by the G00 
-    and G01 commands. The units at this point should all be in mm or mm per minute*/
-    
-    SIM_MARK(SIM_MOVE_START);
-    float  xStartingLocation = sys.xPosition;
-    float  yStartingLocation = sys.yPosition;
-    float  zStartingLocation = zAxis.read();  // I don't know why we treat the zaxis differently
-    float  zMaxFeed          = sysSettings.maxZRPM * abs(zAxis.getPitch());
-    
-    //find the total distances to move
-    float  distanceToMoveInMM         = sqrt(  sq(xEnd - xStartingLocation)  +  sq(yEnd - yStartingLocation)  + sq(zEnd - zStartingLocation));
-    float  xDistanceToMoveInMM        = xEnd - xStartingLocation;
-    float  yDistanceToMoveInMM        = yEnd - yStartingLocation;
-    float  zDistanceToMoveInMM        = zEnd - zStartingLocation;
-    
-    //compute feed details
-    MMPerMin = constrain(MMPerMin, 1, sysSettings.maxFeed);   //constrain the maximum feedrate, 35ipm = 900 mmpm
-    float  stepSizeMM           = computeStepSize(MMPerMin);
-    float  finalNumberOfSteps   = abs(distanceToMoveInMM/stepSizeMM);
-    float  delayTime            = LOOPINTERVAL;
-    float  zFeedrate            = calculateFeedrate(fabs(zDistanceToMoveInMM/finalNumberOfSteps), delayTime);
-    
-    //throttle back federate if it exceeds zaxis max
-    if (zFeedrate > zMaxFeed){
-      float  zStepSizeMM        = computeStepSize(zMaxFeed);
-      finalNumberOfSteps        = abs(zDistanceToMoveInMM/zStepSizeMM);
-      stepSizeMM                = (distanceToMoveInMM/finalNumberOfSteps);
-      MMPerMin                  = calculateFeedrate(stepSizeMM, delayTime);
-    }
-    
-    // (fraction of distance in x direction)* size of step toward target
-    float  xStepSize            = (xDistanceToMoveInMM/finalNumberOfSteps);
-    float  yStepSize            = (yDistanceToMoveInMM/finalNumberOfSteps);
-    float  zStepSize            = (zDistanceToMoveInMM/finalNumberOfSteps);
-    
-    //attach the axes
-    leftAxis.attach();
-    rightAxis.attach();
-    if(sysSettings.zAxisAttached){
-      zAxis.attach();
-    }
-    
-    float aChainLength;
-    float bChainLength;
-    float zPosition                   = zStartingLocation;
-    long   numberOfStepsTaken         =  0;
-    
-    while(numberOfStepsTaken < finalNumberOfSteps){
-      
-        #if misloopDebug > 0
-        inMovementLoop = true;
-        #endif
-        //if last movment was performed start the next
-        if (!movementUpdated) {
-            SIM_MARK(SIM_STEP_START);
-            //find the target point for this step
-            // This section ~20us
-            sys.xPosition +=  xStepSize;
-            sys.yPosition +=  yStepSize;
-            zPosition += zStepSize;
-            
-            //find the chain lengths for this step
-            // This section ~180us
-            kinematics.inverse(sys.xPosition,sys.yPosition,&aChainLength,&bChainLength);
-            
-            //write to each axis
-            // This section ~180us
-            leftAxis.write(aChainLength);
-            rightAxis.write(bChainLength);
-            if(sysSettings.zAxisAttached){
-              zAxis.write(zPosition);
-            }
-            
-            movementUpdate();
-            SIM_TRACE(sys.xPosition, sys.yPosition, zPosition);
-            SIM_MARK(SIM_STEP_END);
-            
-            //increment the number of steps taken
-            numberOfStepsTaken++;
-            
-            // Run realtime commands
-            execSystemRealtime();
-            if (sys.stop){SIM_MARK(SIM_MOVE_END); return 1;}
-        }
-    }
-    #if misloopDebug > 0
-    inMovementLoop = false;
-    #endif
-    
-    kinematics.inverse(xEnd,yEnd,&aChainLength,&bChainLength);
-    leftAxis.endMove(aChainLength);
-    rightAxis.endMove(bChainLength);
-    if(sysSettings.zAxisAttached){
-      zAxis.endMove(zPosition);
-    }
-    
-    sys.xPosition = xEnd;
-    sys.yPosition = yEnd;
-    SIM_TRACE(xEnd, yEnd, zPosition);
-    SIM_MARK(SIM_MOVE_END);
-    
-    return 1;
-    
-}
 
 void  singleAxisMove(Axis* axis, const float& endPos, const float& MMPerMin){
     /*
@@ -243,7 +134,6 @@ int   arc(const float& X1, const float& Y1, const float& Z1, const float& X2, co
     
     */
     
-    SIM_MARK(SIM_MOVE_START);
     // Compute geometry.
     float pi                     =  3.1415;
     float radius                 =  sqrt( sq(centerX - X1) + sq(centerY - Y1) ); 
@@ -291,101 +181,29 @@ int   arc(const float& X1, const float& Y1, const float& Z1, const float& X2, co
       return 1;
     }
 
-    float arcLengthMM             = fabs(circumference * (theta / (2*pi) ));
-    float zDistanceToMoveInMM     = Z2 - Z1;
-    
-    //set up variables for movement
-    long numberOfStepsTaken       =  0;
-    
-    float feedMMPerMin            = constrain(MMPerMin, 1, sysSettings.maxFeed);   
-    float stepSizeMM              = computeStepSize(feedMMPerMin);
+    SIM_MARK(SIM_MOVE_START);
+    float arcLengthMM  = fabs(circumference * (theta / (2*pi) ));
+    float segmentMM    = (radius > ARC_TOLERANCE) ? 2*sqrt(ARC_TOLERANCE*(2*radius - ARC_TOLERANCE)) : arcLengthMM;
+    long  segments     = max(1L, long(ceil(arcLengthMM / segmentMM)));
+    float feedMMPerMin = constrain(MMPerMin, 1, sysSettings.maxFeed);
 
-    long   finalNumberOfSteps     = arcLengthMM/stepSizeMM;
-    float  delayTime              = LOOPINTERVAL;
+    float plannedX, plannedY, plannedZ;
+    plannerPosition(&plannedX, &plannedY, &plannedZ);
+    float zStart = useZ ? Z1 : plannedZ;
+    float zEnd   = useZ ? Z2 : plannedZ;
 
-    float zFeedRate, zMaxFeed, zStepSizeMM;
-
-    if (useZ) {
-      zFeedRate              = calculateFeedrate(fabs(zDistanceToMoveInMM/finalNumberOfSteps), delayTime);
-      zMaxFeed               = sysSettings.maxZRPM * abs(zAxis.getPitch());
-      // zStepSizeMM            = computeStepSize(zMaxFeed);
-      zStepSizeMM            = zDistanceToMoveInMM/finalNumberOfSteps;
-
-      if (zFeedRate > zMaxFeed){
-        // Recalculate all movement to fit within zMaxFeed parameter.
-        zStepSizeMM                 = computeStepSize(zMaxFeed);
-        finalNumberOfSteps          = fabs(zDistanceToMoveInMM/zStepSizeMM);
-        stepSizeMM                  = arcLengthMM/finalNumberOfSteps;
-        feedMMPerMin                = calculateFeedrate(stepSizeMM, delayTime);
-      }
-
-      zStepSizeMM = zDistanceToMoveInMM/finalNumberOfSteps;
-    }
-
-    // Compute the starting position.
-    float angleNow = startingAngle;
-    float degreeComplete = 0.0;
-    
-    float aChainLength;
-    float bChainLength;
-    float zPosition = Z1;
-    
-    // Attach the axes.
-    leftAxis.attach();
-    rightAxis.attach();
-    if (useZ) {
-      zAxis.attach();
-    }
-    
-    while(numberOfStepsTaken < abs(finalNumberOfSteps)){
-        #if misloopDebug > 0
-        inMovementLoop = true;
-        #endif
-        
-        //if last movement was performed start the next one
-        if (!movementUpdated){
-            SIM_MARK(SIM_STEP_START);
-            degreeComplete = float(numberOfStepsTaken)/float(finalNumberOfSteps);
-            
-            angleNow = startingAngle + theta*degreeComplete;
-            
-            sys.xPosition = radius * cos(angleNow) + centerX;
-            sys.yPosition = radius * sin(angleNow) + centerY;
-    
-            kinematics.inverse(sys.xPosition,sys.yPosition,&aChainLength,&bChainLength);
-            
-            leftAxis.write(aChainLength);
-            rightAxis.write(bChainLength); 
-            if(useZ){
-              zPosition += zStepSizeMM;
-              zAxis.write(zPosition);
-            }
-            movementUpdate();
-            SIM_TRACE(sys.xPosition, sys.yPosition, zPosition);
-            SIM_MARK(SIM_STEP_END);
-            
-            // Run real-time commands.
-            execSystemRealtime();
-            if (sys.stop){SIM_MARK(SIM_MOVE_END); return 1;}
-            numberOfStepsTaken++;
+    for (long i = 1; i < segments; i++){
+        float fraction = float(i)/float(segments);
+        float angle    = startingAngle + theta*fraction;
+        plannerLine(radius * cos(angle) + centerX, radius * sin(angle) + centerY, zStart + (zEnd - zStart)*fraction, feedMMPerMin);
+        if (sys.stop){
+            SIM_MARK(SIM_MOVE_END);
+            return 1;
         }
     }
-    #if misloopDebug > 0
-    inMovementLoop = false;
-    #endif
-    
-    kinematics.inverse(X2,Y2,&aChainLength,&bChainLength);
-    leftAxis.endMove(aChainLength);
-    rightAxis.endMove(bChainLength);
-    if (useZ) {
-      zAxis.endMove(Z2);
-    }
-    
-    sys.xPosition = X2;
-    sys.yPosition = Y2;
-    SIM_TRACE(X2, Y2, zPosition);
+    plannerLine(X2, Y2, zEnd, feedMMPerMin);
     SIM_MARK(SIM_MOVE_END);
-    
+
     return 1;
 }
 
@@ -397,6 +215,7 @@ void  motionDetachIfIdle(){
     
     */
     
+    if (plannerBusy()){return;}
     leftAxis.detachIfIdle();
     rightAxis.detachIfIdle();
     zAxis.detachIfIdle();

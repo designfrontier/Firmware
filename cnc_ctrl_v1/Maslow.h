@@ -41,6 +41,7 @@
 #include "GCode.h"
 #include "Testing.h"
 #include "Motion.h"
+#include "Planner.h"
 #include "Report.h"
 #include "Spindle.h"
 #include "Probe.h"

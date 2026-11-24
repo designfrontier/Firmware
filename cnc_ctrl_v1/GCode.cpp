@@ -143,6 +143,9 @@ byte  executeBcodeLine(const String& gcodeLine){
 
     //Handle B-codes
 
+    plannerDrain();
+    if (sys.stop){return STATUS_OK;}
+
     if(gcodeLine.substring(0, 3) == "B05"){
         Serial.print(F("Firmware Version "));
         Serial.println(VERSIONNUMBER);
@@ -465,6 +468,8 @@ byte  executeBcodeLine(const String& gcodeLine){
 }
 void  executeScodeLine(const String& gcodeLine){
  /* executes a single line of gcode beginning with the character 'S' for spindle speed */
+  plannerDrain();
+  if (sys.stop){return;}
 
   int sNumber = extractGcodeValue(gcodeLine,'S',-1);
   if (sNumber == -1){
@@ -492,6 +497,11 @@ void  executeGcodeLine(const String& gcodeLine){
 
     if (gNumber == -1){               // If the line does not have a G command
         gNumber = sys.lastGCommand;        // apply the last one
+    }
+
+    if (gNumber == 4 || gNumber == 10 || gNumber == 38){
+        plannerDrain();
+        if (sys.stop){return;}
     }
 
     switch(gNumber){
@@ -544,6 +554,9 @@ void  executeMcodeLine(const String& gcodeLine){
     */
 
     //Handle M-Codes
+
+    plannerDrain();
+    if (sys.stop){return;}
 
     int mNumber = extractGcodeValue(gcodeLine,'M', -1);
 
@@ -702,6 +715,8 @@ byte  interpretCommandString(String& cmdString){
     if (cmdString.length() > 0) {
         if (cmdString[0] == '$') {
             // Maslow '$' system command
+            plannerDrain();
+            if (sys.stop){return STATUS_OK;}
             return(systemExecuteCmdstring(cmdString));
         }
         else if (cmdString[0] == 'B'){                   //If the command is a B command
@@ -792,10 +807,8 @@ void G1(const String& readString, int G0orG1){
     float ygoto;
     float zgoto;
 
-    float currentXPos = sys.xPosition;
-    float currentYPos = sys.yPosition;
-
-    float currentZPos = zAxis.read();
+    float currentXPos, currentYPos, currentZPos;
+    plannerPosition(&currentXPos, &currentYPos, &currentZPos);
 
     xgoto      = sys.inchesToMMConversion*extractGcodeValue(readString, 'X', currentXPos/sys.inchesToMMConversion);
     ygoto      = sys.inchesToMMConversion*extractGcodeValue(readString, 'Y', currentYPos/sys.inchesToMMConversion);
@@ -821,6 +834,8 @@ void G1(const String& readString, int G0orG1){
     if(!sysSettings.zAxisAttached){
         float threshold = .1; //units of mm
         if (abs(currentZPos - zgoto) > threshold){
+            plannerDrain();
+            if (sys.stop){return;}
             Serial.print(F("Message: Please adjust Z-Axis to a depth of "));
             if (zgoto > 0){
                 Serial.print(F("+"));
@@ -842,14 +857,16 @@ void G1(const String& readString, int G0orG1){
     }
 
 
+    SIM_MARK(SIM_MOVE_START);
     if (G0orG1 == 1){
         //if this is a regular move
-        coordinatedMove(xgoto, ygoto, zgoto, sys.feedrate); //The XY move is performed
+        plannerLine(xgoto, ygoto, zgoto, sys.feedrate);
     }
     else{
         //if this is a rapid move
-        coordinatedMove(xgoto, ygoto, zgoto, sysSettings.maxFeed); //move the same as a regular move, but go fast
+        plannerLine(xgoto, ygoto, zgoto, sysSettings.maxFeed);
     }
+    SIM_MARK(SIM_MOVE_END);
 }
 
 void G2(const String& readString, int G2orG3){
@@ -861,9 +878,8 @@ void G2(const String& readString, int G2orG3){
     */
 
 
-    float X1 = sys.xPosition; //does this work if units are inches? (It seems to)
-    float Y1 = sys.yPosition;
-    float Z1 = zAxis.read();  // I don't know why we treat the zaxis differently
+    float X1, Y1, Z1;
+    plannerPosition(&X1, &Y1, &Z1);
 
     float X2      = sys.inchesToMMConversion*extractGcodeValue(readString, 'X', X1/sys.inchesToMMConversion);
     float Y2      = sys.inchesToMMConversion*extractGcodeValue(readString, 'Y', Y1/sys.inchesToMMConversion);

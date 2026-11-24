@@ -17,6 +17,7 @@
 
 
 #include "Maslow.h"
+#include <util/atomic.h>
 // #include <EEPROM.h>
 
 void Axis::setup(const int& pwmPin, const int& directionPin1, const int& directionPin2, const int& encoderPin1, const int& encoderPin2, const char& axisName, const unsigned long& loopInterval)
@@ -193,7 +194,11 @@ void   Axis::setPIDAggressiveness(float aggressiveness){
 
 float  Axis::error(){
 
-    float encoderErr = (motorGearboxEncoder.encoder.read()/ *_encoderSteps) - _pidSetpoint;
+    double setpoint;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+        setpoint = _pidSetpoint;
+    }
+    float encoderErr = (motorGearboxEncoder.encoder.read()/ *_encoderSteps) - setpoint;
 
     return encoderErr * *_mmPerRotation;
 }

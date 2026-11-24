@@ -18,6 +18,7 @@ Copyright 2014-2023 Bar Smith*/
 // This file contains the functions for outgoing Serial responses
 
 #include "Maslow.h"
+#include <util/atomic.h>
 
 void  reportStatusMessage(byte status_code){
     /*
@@ -312,9 +313,14 @@ void  returnPoz(){
         else{
             Serial.print(F("Idle,MPos:"));
         }
-        Serial.print(sys.xPosition/sys.inchesToMMConversion);
+        float x, y;
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+            x = sys.xPosition;
+            y = sys.yPosition;
+        }
+        Serial.print(x/sys.inchesToMMConversion);
         Serial.print(F(","));
-        Serial.print(sys.yPosition/sys.inchesToMMConversion);
+        Serial.print(y/sys.inchesToMMConversion);
         Serial.print(F(","));
         Serial.print(zAxis.read()/sys.inchesToMMConversion);
         Serial.println(F(",WPos:0.000,0.000,0.000>"));
