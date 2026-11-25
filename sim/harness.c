@@ -5,6 +5,7 @@
 //        [wait|buffered] [stop-after-seconds] [max-seconds]
 // env: NUMBERED, FAULT, RESET_AT (s into the job) are described where they are read.
 // env: HOST_GAP_MS waits that long after each ok before sending; DEBUG_FROM/DEBUG_TO (s) print probes.
+// env: BRIDGE=1 ignores the gcode files and serves UART0 on a pty in real time instead (see bridge.sh).
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,14 @@
 #include <simavr/avr_uart.h>
 #include <simavr/sim_irq.h>
 #include <simavr/avr_eeprom.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <termios.h>
+#include <unistd.h>
+#include <util.h>
 
 #define HZ 16000000ULL
 #define TICK_CYCLES 160000ULL
@@ -61,6 +70,14 @@ static uint16_t minSp = 0xFFFF, maxBrk;
 static uint64_t isrHist[11];
 static uint64_t cliStart, cliMax, debugFrom, debugTo, stepsAfterStop, lastStepAfterStop;
 
+// Bridge mode: the pty's master, the fault control FIFO, and the faults armed on it.
+static int bridge, pty = -1, ptyOpen, ctl = -1, dropLines, corruptLines, dropOks, dropResend, resendOf;
+static char hostLine[512], ctlLine[256];
+static int hostLen, ctlLen;
+static volatile sig_atomic_t quit;
+static uint64_t cycleBase, nextPoll;  // cycles before the last reset, which zeroes avr->cycle
+static void onSignal(int sig) { quit = 1; }
+
 static void readLines(const char *path, lines_t *l) {
     FILE *f = fopen(path, "r");
     if (!f) { perror(path); exit(1); }
@@ -81,6 +98,8 @@ static void push(const char *s) { while (*s) { inq[inqHead++] = *s++; inqHead &=
 static float readFloat(uint16_t addr) { float f; memcpy(&f, avr->data + addr, 4); return f; }
 
 static double ms(uint64_t cycles) { return cycles * 1000.0 / HZ; }
+static double secs(void) { return (cycleBase + avr->cycle) / (double)HZ; }
+static void resetMega(void) { inqHead = inqTail = 0; cycleBase += avr->cycle; nextPoll = 0; avr_reset(avr); }
 
 static void sendNext(void) {
     lines_t *l = phase == 1 ? &setup : &job;
@@ -116,9 +135,19 @@ static void sendNext(void) {
     }
 }
 
+static void bridgeOut(void) {
+    if (dropOks && !strncmp(outLine, "ok N", 4)) { dropOks--; fprintf(logf, "%.3f !!! dropped %s\n", secs(), outLine); return; }
+    if (dropResend && !strncmp(outLine, "rs N", 4)) { dropResend = 0; resendOf = atoi(outLine + 4); }
+    if (!ptyOpen) return;
+    char buf[520];
+    int n = snprintf(buf, sizeof buf, "%s\r\n", outLine);
+    (void)!write(pty, buf, n);
+}
+
 static void onLine(void) {
     outLine[outLen] = 0;
-    fprintf(logf, "%.3f %s\n", ms(avr->cycle) / 1000.0, outLine);
+    fprintf(logf, "%.3f %s\n", secs(), outLine);
+    if (bridge) { bridgeOut(); outLen = 0; return; }
     if (debugFrom && avr->cycle >= debugFrom && avr->cycle <= debugTo) fprintf(stderr, "%.3f < %s\n", ms(avr->cycle), outLine);
     if (!strncmp(outLine, "ALARM", 5)) alarms++;
     if (!strncmp(outLine, "error", 5)) errors++;
@@ -240,6 +269,103 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
     }
 }
 
+// A whole line from the host: it goes to the UART unless a fault drops or corrupts it.
+static void hostLineDone(void) {
+    hostLine[hostLen] = 0;
+    hostLen = 0;
+    char *why = NULL;
+    int numberedLine = hostLine[0] == 'N';
+    if (numberedLine && resendOf && atoi(hostLine + 1) == resendOf) { why = "dropped resend"; resendOf = 0; }
+    else if ((numberedLine || hostLine[0] == 'G') && dropLines) { why = "dropped"; dropLines--; }
+    else if (numberedLine && corruptLines) {
+        char *d = strpbrk(strchr(hostLine, ' ') ? strchr(hostLine, ' ') : hostLine, "0123456789");
+        if (d) { *d = *d == '9' ? '8' : *d + 1; why = "corrupted to"; corruptLines--; }
+    }
+    fprintf(logf, "%.3f > %s%s%s\n", secs(), why ? why : "", why ? " " : "", hostLine);
+    if (why && strcmp(why, "corrupted to")) return;
+    push(hostLine);
+    push("\n");
+}
+
+static void control(const char *cmd) {
+    fprintf(logf, "%.3f !!! %s\n", secs(), cmd);
+    if (!strcmp(cmd, "drop")) dropLines++;
+    else if (!strcmp(cmd, "corrupt")) corruptLines++;
+    else if (!strcmp(cmd, "dropok")) dropOks++;
+    else if (!strcmp(cmd, "droprs")) dropLines++, dropResend = 1;
+    else if (!strcmp(cmd, "reset")) resetMega();
+    else if (!strncmp(cmd, "trace ", 6)) { fclose(tracef); tracef = fopen(cmd + 6, "w"); }
+}
+
+// Every 0.1 ms of simulated time: keep to the wall clock, move host bytes in, read faults, see the port open.
+static void bridgePoll(void) {
+    static double start;
+    struct timeval now;
+    gettimeofday(&now, NULL);
+    double wall = now.tv_sec + now.tv_usec / 1e6;
+    if (!start) start = wall;
+    double ahead = secs() - (wall - start);
+    if (ahead > 0.002) usleep(ahead * 1e6);
+    if (ahead < -0.05) start += -ahead;  // fell behind (load, sleep): carry on in real time
+    struct pollfd p = { .fd = pty, .events = POLLIN };
+    poll(&p, 1, 0);
+    int open = !(p.revents & POLLHUP);
+    if (open && !ptyOpen) {
+        struct termios t;  // the slave's last close restored echo
+        tcgetattr(pty, &t);
+        cfmakeraw(&t);
+        tcsetattr(pty, TCSANOW, &t);
+        hostLen = 0;
+        fprintf(logf, "%.3f !!! port opened%s\n", secs(), getenv("NORESET") ? "" : ", reset");
+        if (!getenv("NORESET")) resetMega();  // as DTR does
+    }
+    ptyOpen = open;
+    char buf[256];
+    int n = open && (p.revents & POLLIN) ? read(pty, buf, sizeof buf) : 0;
+    for (int i = 0; i < n; i++) {
+        char c = buf[i];
+        if (strchr("!~?`\x18", c)) {
+            unsigned char one[2] = { c, 0 };
+            push((char *)one);
+            fprintf(logf, "%.3f > %c (realtime)\n", secs(), c == 0x18 ? '^' : c);
+        } else if (c == '\n') hostLineDone();
+        else if (hostLen < (int)sizeof hostLine - 1) hostLine[hostLen++] = c;
+    }
+    n = read(ctl, buf, sizeof buf);
+    for (int i = 0; i < n; i++) {
+        if (buf[i] == '\n') { ctlLine[ctlLen] = 0; ctlLen = 0; control(ctlLine); }
+        else if (ctlLen < (int)sizeof ctlLine - 1) ctlLine[ctlLen++] = buf[i];
+    }
+    fflush(logf);
+}
+
+static void bridgeOpen(const char *prefix) {
+    int slave;
+    char name[128], path[1024];
+    if (openpty(&pty, &slave, name, NULL, NULL)) { perror("openpty"); exit(1); }
+    struct termios t;
+    tcgetattr(slave, &t);
+    cfmakeraw(&t);
+    tcsetattr(slave, TCSANOW, &t);
+    close(slave);
+    fcntl(pty, F_SETFL, O_NONBLOCK);
+    snprintf(path, sizeof path, "%s.ctl", prefix);
+    unlink(path);
+    mkfifo(path, 0600);
+    ctl = open(path, O_RDONLY | O_NONBLOCK);
+    open(path, O_WRONLY);  // keeps the FIFO from reading as closed between writers
+    snprintf(path, sizeof path, "%s.pty", prefix);
+    FILE *f = fopen(path, "w");
+    fprintf(f, "%s\n", name);
+    fclose(f);
+    printf("serving UART0 on %s, faults to %s.ctl\n", name, prefix);
+    fflush(stdout);
+    signal(SIGINT, onSignal);
+    signal(SIGTERM, onSignal);
+    jobStart = 1;
+    phase = 2;
+}
+
 int main(int argc, char **argv) {
     if (argc < 7) { fprintf(stderr, "usage: see header\n"); return 2; }
     traceAddr = strtoul(argv[2], NULL, 16) & 0xFFFF;
@@ -253,6 +379,8 @@ int main(int argc, char **argv) {
     resetS = getenv("RESET_AT") ? atof(getenv("RESET_AT")) : 0;
     if (getenv("FAULT")) sscanf(getenv("FAULT"), "%15[^:]:%d", faultKind, &faultLine);
     if (getenv("HOST_GAP_MS")) hostGap = atof(getenv("HOST_GAP_MS")) * HZ / 1000;
+    bridge = getenv("BRIDGE") != NULL;
+    if (bridge) maxCycles = UINT64_MAX;
     if (getenv("DEBUG_FROM")) debugFrom = atof(getenv("DEBUG_FROM")) * HZ, debugTo = atof(getenv("DEBUG_TO")) * HZ;
 
     char path[1024];
@@ -280,9 +408,11 @@ int main(int argc, char **argv) {
     avr_irq_register_notify(avr_io_getirq(avr, AVR_IOCTL_UART_GETIRQ('0'), UART_IRQ_OUT_XOFF), onXoff, NULL);
     avr_register_io_write(avr, GPIOR0, mark, NULL);
 
+    if (bridge) bridgeOpen(argv[6]);
     int state = cpu_Running;
-    while (state != cpu_Done && state != cpu_Crashed && phase != 4 && avr->cycle < maxCycles) {
+    while (state != cpu_Done && state != cpu_Crashed && phase != 4 && avr->cycle < maxCycles && !quit) {
         state = avr_run(avr);
+        if (bridge && avr->cycle >= nextPoll) { nextPoll = avr->cycle + HZ / 10000; bridgePoll(); }
         uint16_t sp = avr->data[R_SPL] | (avr->data[R_SPH] << 8);
         if (sp < minSp && avr->cycle > 1000) minSp = sp;
         if (!avr->sreg[S_I]) { if (!cliStart) cliStart = avr->cycle; }

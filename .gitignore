@@ -22,3 +22,4 @@ obj-x86_64-apple-darwin17.4.0
 sim/out/
 sim/harness
 sim/__pycache__/
+sim/pty-baud.dylib

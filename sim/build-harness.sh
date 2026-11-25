@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds simavr 1.8 (into sim/out) and the harness. Needs Homebrew libelf and PlatformIO's avr toolchain.
+# Builds simavr 1.8 (into sim/out), the harness, and pty-baud.dylib for bridge.sh. Needs Homebrew libelf and PlatformIO's avr toolchain.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="$here/out"
@@ -19,4 +19,5 @@ cp "$out"/simavr/simavr/sim/*.h "$out/include/simavr/"
 mkdir -p "$out/include/simavr/avr" && cp "$out"/simavr/simavr/sim/avr/*.h "$out/include/simavr/avr/"
 cp "$out"/simavr/simavr/sim_core_*.h "$out/include/simavr/" 2>/dev/null || true
 cc -O2 -o "$here/harness" "$here/harness.c" -I"$out/include" -I"$out/include/simavr" -I"$brew/include" -L"$lib" -L"$brew/lib" -lsimavr -lelf -lm
-echo "built $here/harness"
+cc -O2 -dynamiclib -o "$here/pty-baud.dylib" "$here/pty-baud.c"
+echo "built $here/harness and $here/pty-baud.dylib"
