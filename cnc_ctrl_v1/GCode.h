@@ -29,6 +29,8 @@ extern int SpindlePowerControlPin;
 
 void initGCode();
 void gcodeExecuteLoop();
+void resetLineNumbers();
+extern long lineInProgress;
 void readSerialCommands();
 String gcodeBufferReadline();
 int   findEndOfNumber(const String&, const int&);

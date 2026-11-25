@@ -39,6 +39,9 @@ void settingsLoadFromEEprom(){
         settingsVersionStruct.eepromValidData == EEPROMVALIDDATA &&
         tempSettings.eepromValidData == EEPROMVALIDDATA){
           sysSettings = tempSettings;
+          // Bytes an older firmware left after its settings: keep only plausible values
+          if (!(sysSettings.acceleration > 0 && sysSettings.acceleration <= 1000)){sysSettings.acceleration = DEFAULT_ACCELERATION;}
+          if (!(sysSettings.junctionDeviation > 0 && sysSettings.junctionDeviation <= 10)){sysSettings.junctionDeviation = DEFAULT_JUNCTION_DEVIATION;}
     }
     else {
       reportStatusMessage(STATUS_SETTING_READ_FAIL);
@@ -115,6 +118,8 @@ void settingsReset() {
     sysSettings.spindleMin = 4000;                                   //    2
     sysSettings.spindleMax = 24000;                                  //    2
     sysSettings.eepromValidData = EEPROMVALIDDATA; // byte eepromValidData;1
+    sysSettings.acceleration = DEFAULT_ACCELERATION;
+    sysSettings.junctionDeviation = DEFAULT_JUNCTION_DEVIATION;
 }        // 39 * 4 bytes, 6* 2 bytes, 6* 1 byte = 152+12+7= 174 bytes
 
 void settingsWipe(byte resetType){
@@ -437,6 +442,14 @@ byte settingsStoreGlobalSetting(const byte& parameter,const float& value){
         case 46:
               sysSettings.sledWeight = value;
               kinematics.init();;
+              break;
+        case 47:
+              if (!(value > 0)){return(STATUS_INVALID_STATEMENT);}
+              sysSettings.acceleration = value;
+              break;
+        case 48:
+              if (!(value > 0)){return(STATUS_INVALID_STATEMENT);}
+              sysSettings.junctionDeviation = value;
               break;
         case 63:
               sysSettings.zAxisUpperLimit = value;

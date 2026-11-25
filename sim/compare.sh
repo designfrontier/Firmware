@@ -28,7 +28,7 @@ for kin in triangular quadrilateral; do
     echo "== $kin $1 ($2 streaming)"
     "$here/run.sh" "$3/.pio/build/simprobe/firmware.elf" "$here/setup-$kin.gcode" "$out/job.gcode" "$out/$kin-$1-$2" "$2" \
       | grep -v '^Loaded'
-    python3 "$here/analyze.py" "$out/$kin-$1-$2.trace.csv" "$out/job.gcode" 100 800 "$([ "$1" = base ] && echo raw || true)"
+    python3 "$here/analyze.py" "$out/$kin-$1-$2.trace.csv" "$out/job.gcode" 50 800 "$([ "$1" = base ] && echo raw || true)"
   done
 done
 

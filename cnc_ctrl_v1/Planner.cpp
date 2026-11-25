@@ -24,6 +24,7 @@ struct planBlock {
     float nominalSpeed;     // mm/s
     float maxEntrySqr;      // (mm/s)^2, from the junction with the block before
     float entrySqr;         // (mm/s)^2, only ever raised while queued
+    long  line;             // the N of the line that queued it, 0 if un-numbered
 };
 
 static planBlock blocks[PLANNER_BLOCKS];
@@ -80,7 +81,7 @@ static void recalculate(){
     byte executing = tail;
     for (byte i = previousIndex(head); i != executing; i = previousIndex(i)){
         planBlock* block = &blocks[i];
-        float entrySqr = min(block->maxEntrySqr, nextEntrySqr + 2*ACCELERATION*block->length);
+        float entrySqr = min(block->maxEntrySqr, nextEntrySqr + 2*sysSettings.acceleration*block->length);
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
             block->entrySqr = entrySqr;
         }
@@ -113,7 +114,7 @@ void plannerLine(const float& x, const float& y, const float& z, float MMPerMin)
         }
         else if (cosTheta < 0.999999){
             float sinHalf = sqrt(0.5*(1.0 - cosTheta));
-            maxEntrySqr   = ACCELERATION*JUNCTION_DEVIATION*sinHalf/(1.0 - sinHalf);
+            maxEntrySqr   = sysSettings.acceleration*sysSettings.junctionDeviation*sinHalf/(1.0 - sinHalf);
         }
         maxEntrySqr = min(maxEntrySqr, min(sq(nominal), sq(lastNominal)));
     }
@@ -138,6 +139,7 @@ void plannerLine(const float& x, const float& y, const float& z, float MMPerMin)
     block->nominalSpeed = nominal;
     block->maxEntrySqr  = maxEntrySqr;
     block->entrySqr     = 0;
+    block->line         = lineInProgress;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
         head = nextIndex(head);
     }
@@ -151,6 +153,13 @@ void plannerLine(const float& x, const float& y, const float& z, float MMPerMin)
     lastNominal = nominal;
     recalculate();
     SIM_MARK(SIM_PLAN_END);
+}
+
+void plannerReport(long* line, byte* queued){
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+        *queued = (head + PLANNER_BLOCKS - tail) % PLANNER_BLOCKS;
+        *line   = *queued ? blocks[tail].line : lineInProgress;
+    }
 }
 
 void plannerTick(){
@@ -168,8 +177,8 @@ void plannerTick(){
     float remaining  = block->length - progress;
 
     // The fastest speed that can still slow to exitSqr after moving one tick at it
-    float brake = sqrt(sq(ACCELERATION*dt) + exitSqr + 2*ACCELERATION*remaining) - ACCELERATION*dt;
-    speed       = min(min(speed + ACCELERATION*dt, block->nominalSpeed), brake);
+    float brake = sqrt(sq(sysSettings.acceleration*dt) + exitSqr + 2*sysSettings.acceleration*remaining) - sysSettings.acceleration*dt;
+    speed       = min(min(speed + sysSettings.acceleration*dt, block->nominalSpeed), brake);
     float step  = speed*dt;
 
     while (step >= remaining - 0.00001){

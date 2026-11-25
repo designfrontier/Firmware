@@ -3,6 +3,7 @@
 //
 // usage: harness <firmware.elf> <simTrace addr> <__brkval addr> <setup.gcode> <job.gcode> <out prefix>
 //        [wait|buffered] [stop-after-seconds] [max-seconds]
+// env: NUMBERED, FAULT, RESET_AT (s into the job) are described where they are read.
 // env: HOST_GAP_MS waits that long after each ok before sending; DEBUG_FROM/DEBUG_TO (s) print probes.
 
 #include <stdio.h>
@@ -12,6 +13,7 @@
 #include <simavr/sim_elf.h>
 #include <simavr/avr_uart.h>
 #include <simavr/sim_irq.h>
+#include <simavr/avr_eeprom.h>
 
 #define HZ 16000000ULL
 #define TICK_CYCLES 160000ULL
@@ -34,7 +36,15 @@ static int inqHead, inqTail;
 
 static lines_t setup, job;
 static int phase;              // 0 boot, 1 setup, 2 job, 3 draining after job, 4 done
-static int nextLine, inflight[4096], inflightHead, inflightTail, inflightBytes;
+static int nextLine, inflight[4096], inflightNumber[4096], inflightHead, inflightTail, inflightBytes;
+// NUMBERED=1 sends job lines as N<n> <line>*<xor>; FAULT=<kind>:<n> breaks line n: drop, drop2, corrupt, merge, dupok, burst (see sendNext, onLine).
+static int numbered, faultLine, faultDone;
+static char faultKind[16];
+static long resends, duplicates;
+static int staleUpTo, lastAcked;
+static uint64_t lastReply, lastIdleReport;
+static long timeouts;
+static double resetS;
 static int buffered;
 static uint64_t hostGap, sendAfter;
 static uint64_t jobStart, jobEnd, lastMotion, stopAt, maxCycles, stopSent;
@@ -80,12 +90,29 @@ static void sendNext(void) {
         int len = strlen(l->v[nextLine]) + 1;
         int count = inflightHead - inflightTail;
         if (phase == 1 || !buffered) { if (count > 0) return; }
-        else if (inflightBytes + len > RING) return;
-        if (phase == 2 && !jobStart) jobStart = avr->cycle;
-        push(l->v[nextLine]); push("\n");
+        else if (!numbered && inflightBytes + len > RING) return;
+        if (phase == 2 && !jobStart) jobStart = lastReply = avr->cycle;
+        char text[600];
+        strcpy(text, l->v[nextLine]);
+        int number = phase == 2 && numbered ? nextLine + 1 : 0;
+        if (number) {
+            unsigned char sum = 0;
+            snprintf(text, sizeof text, "N%d %s", number, l->v[nextLine]);
+            for (char *c = text; *c; c++) sum ^= *c;
+            snprintf(text + strlen(text), 8, "*%d", sum);
+            len = strlen(text) + 1;
+            if (inflightTail - staleUpTo < 0) { if (inflightHead != staleUpTo) return; }  // one line while recovering
+            else if (inflightBytes + len > RING && count > 0) return;
+        }
+        int fault = number && number == faultLine && strcmp(faultKind, "dupok") && faultDone < (strcmp(faultKind, "drop2") ? 1 : 2);
+        if (fault) faultDone++;
+        if (fault && !strcmp(faultKind, "corrupt")) { char *d = strpbrk(strchr(text, ' '), "0123456789"); *d = *d == '9' ? '8' : *d + 1; }
+        if (!(fault && !strncmp(faultKind, "drop", 4))) { push(text); if (!(fault && !strcmp(faultKind, "merge"))) push("\n"); }
+        inflightNumber[inflightHead & 4095] = number;
         inflight[inflightHead++ & 4095] = len;
         inflightBytes += len;
         nextLine++;
+        if (fault && !strcmp(faultKind, "burst")) nextLine = nextLine > 40 ? nextLine - 40 : 0;
     }
 }
 
@@ -102,6 +129,31 @@ static void onLine(void) {
         if (phase == 2) sendAfter = avr->cycle + hostGap;
         if (phase == 1 && nextLine >= setup.n && inflightHead == inflightTail) { phase = 2; nextLine = 0; }
         if (phase == 2 && nextLine >= job.n && inflightHead == inflightTail) phase = 3;
+    }
+    int space = -1, queued = -1;
+    if (!strncmp(outLine, "[PE:", 4) && sscanf(outLine, "[PE:%*[^,],%*[^,],%d,%*[^,],%*[^,],%*d,%d]", &space, &queued) == 2
+        && space == RING && queued < 15)
+        lastIdleReport = avr->cycle;
+    if (numbered && phase == 2 && (!strncmp(outLine, "ok N", 4) || !strncmp(outLine, "rs N", 4))) lastReply = avr->cycle;
+    if (numbered && phase == 2 && !strncmp(outLine, "ok N", 4)) {
+        int n = atoi(outLine + 4);
+        if (n > lastAcked) lastAcked = n;
+        okCount++;
+        if (!strcmp(faultKind, "dupok") && n == faultLine && faultDone == 0) {
+            faultDone = 1;
+            nextLine = n - 1;  // the ok was lost: the host times out and sends the line again
+        } else {
+            int at = inflightTail - staleUpTo < 0 ? staleUpTo : inflightTail;
+            while (at != inflightHead && inflightNumber[at & 4095] != n) at++;
+            if (at != inflightHead) while (inflightTail != at + 1) inflightBytes -= inflight[inflightTail++ & 4095];
+            else duplicates++;
+        }
+        if (nextLine >= job.n && inflightHead == inflightTail) phase = 3;
+    }
+    if (numbered && phase == 2 && !strncmp(outLine, "rs N", 4)) {
+        resends++;
+        nextLine = atoi(outLine + 4) - 1;
+        staleUpTo = inflightHead;  // PROTOCOL.md: copies sent before rs count until the next ok
     }
     outLen = 0;
     sendNext();
@@ -197,6 +249,9 @@ int main(int argc, char **argv) {
     buffered = argc > 7 && !strcmp(argv[7], "buffered");
     double stopS = argc > 8 ? atof(argv[8]) : 0;
     maxCycles = (argc > 9 ? atof(argv[9]) : 3600) * HZ;
+    numbered = getenv("NUMBERED") != NULL;
+    resetS = getenv("RESET_AT") ? atof(getenv("RESET_AT")) : 0;
+    if (getenv("FAULT")) sscanf(getenv("FAULT"), "%15[^:]:%d", faultKind, &faultLine);
     if (getenv("HOST_GAP_MS")) hostGap = atof(getenv("HOST_GAP_MS")) * HZ / 1000;
     if (getenv("DEBUG_FROM")) debugFrom = atof(getenv("DEBUG_FROM")) * HZ, debugTo = atof(getenv("DEBUG_TO")) * HZ;
 
@@ -211,6 +266,11 @@ int main(int argc, char **argv) {
     avr = avr_make_mcu_by_name(fw.mmcu);
     avr_init(avr);
     avr_load_firmware(avr, &fw);
+    // EEPROM_IN/EEPROM_OUT load and save the 4 KB EEPROM, to boot one build on another's settings.
+    static uint8_t eeprom[4096];
+    avr_eeprom_desc_t ee = { .ee = eeprom, .offset = 0, .size = sizeof eeprom };
+    FILE *eein = getenv("EEPROM_IN") ? fopen(getenv("EEPROM_IN"), "rb") : NULL;
+    if (eein && fread(eeprom, 1, sizeof eeprom, eein) == sizeof eeprom) avr_ioctl(avr, AVR_IOCTL_EEPROM_SET, &ee);
 
     uint32_t flags = 0;
     avr_ioctl(avr, AVR_IOCTL_UART_SET_FLAGS('0'), &flags);
@@ -231,12 +291,27 @@ int main(int argc, char **argv) {
             cliStart = 0;
         }
         if (sendAfter && avr->cycle >= sendAfter) { sendAfter = 0; sendNext(); }
+        if (numbered && phase == 2 && inflightHead != inflightTail && lastIdleReport > lastReply + HZ) {
+            timeouts++;  // a second without replies, and the ring empty and the queue not full: the rest was lost
+            lastReply = avr->cycle;
+            inflightTail = staleUpTo = inflightHead;
+            inflightBytes = 0;
+            nextLine = lastAcked;
+            sendNext();
+        }
         while (xon && inqTail != inqHead) { avr_raise_irq(uartIn, inq[inqTail++]); inqTail &= 0xFFFF; }
         if (stopS > 0 && jobStart && !stopSent && avr->cycle >= jobStart + stopS * HZ) {
             stopSent = avr->cycle;
             inqHead = inqTail = 0;
             avr_raise_irq(uartIn, '!');
             fprintf(logf, "%.3f >>> !\n", ms(avr->cycle) / 1000.0);
+            phase = 3;
+        }
+        if (resetS > 0 && jobStart && !stopSent && avr->cycle >= jobStart + resetS * HZ) {
+            stopSent = avr->cycle;  // counted like a stop: no setpoint may change after it
+            inqHead = inqTail = 0;
+            avr_reset(avr);
+            fprintf(logf, "%.3f >>> power cycle\n", ms(avr->cycle) / 1000.0);
             phase = 3;
         }
         if (phase == 3 && avr->cycle > lastMotion + HZ && (!stopSent || avr->cycle > stopSent + 2 * HZ)) {
@@ -247,9 +322,10 @@ int main(int argc, char **argv) {
 
     printf("state %d, simulated %.2f s, job lines sent %d/%d, oks %ld, alarms %ld, errors %ld\n", state,
            ms(avr->cycle) / 1000, nextLine, job.n, okCount, alarms, errors);
+    if (numbered) printf("rs replies %ld, host timeouts %ld, oks for lines no longer in flight %ld\n", resends, timeouts, duplicates);
     printf("job time %.2f s%s\n", ms(jobEnd - jobStart) / 1000, stopSent ? " (stopped with !)" : "");
     if (stopSent)
-        printf("after !: %llu setpoint updates, the last %.3f ms after it\n", (unsigned long long)stepsAfterStop,
+        printf("after %s: %llu setpoint updates, the last %.3f ms after it\n", resetS > 0 ? "power cycle" : "!", (unsigned long long)stepsAfterStop,
                ms(lastStepAfterStop));
     printf("isr (pid%s) ms: mean %.3f max %.3f  (%llu ticks)\n", stepN && isrMax > stepMax ? " + executor" : "",
            isrN ? ms(isrSum / isrN) : 0, ms(isrMax), (unsigned long long)isrN);
@@ -270,6 +346,12 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 11; i++) printf(" %llu", (unsigned long long)isrHist[i]);
     printf("\nmin SP 0x%04x, max heap end 0x%04x, stack+heap free margin %d bytes\n", minSp, maxBrk,
            (int)minSp - (int)maxBrk);
+    if (getenv("EEPROM_OUT")) {
+        avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &ee);
+        FILE *eeout = fopen(getenv("EEPROM_OUT"), "wb");
+        fwrite(ee.ee, 1, sizeof eeprom, eeout);
+        fclose(eeout);
+    }
     fclose(logf); fclose(tracef);
     return 0;
 }

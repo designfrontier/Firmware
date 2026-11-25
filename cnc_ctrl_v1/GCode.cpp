@@ -52,6 +52,7 @@ void readSerialCommands(){
                 quickCommandFlag = true;
                 bit_false(sys.pause, PAUSE_FLAG_USER_PAUSE);
                 sys.writeStepsToEEPROM = true;
+                resetLineNumbers();
                 // report the command
                 Serial.println(F("\n\nsoft reset commanded\n\n"));
                 // mimic the firmware reset response sequence so GC thinks we've just reset
@@ -149,6 +150,7 @@ byte  executeBcodeLine(const String& gcodeLine){
     if(gcodeLine.substring(0, 3) == "B05"){
         Serial.print(F("Firmware Version "));
         Serial.println(VERSIONNUMBER);
+        Serial.println(F("Capabilities: planner line-numbers accel-settings status-line"));
         return STATUS_OK;
     }
 
@@ -783,17 +785,108 @@ byte  interpretCommandString(String& cmdString){
     return STATUS_OK;
 }
 
+// Marlin-style line numbers: N<n> <gcode>*<XOR of the bytes before *>
+long lineInProgress          = 0;     // N of the line being run, 0 if none or un-numbered
+static long expectedLine     = 1;
+static bool numberedOnly     = false;  // set by M110 or the first numbered line, until boot or reset
+static bool awaitingResend   = false;
+static long lastDiscarded    = 0;
+
+void resetLineNumbers(){
+    expectedLine   = 1;
+    numberedOnly   = false;
+    awaitingResend = false;
+}
+
+static void requestResend(long discarded){
+    // One rs per gap; another only once the host starts over below the lines it already lost
+    if (!awaitingResend || discarded <= lastDiscarded){
+        incSerialBuffer.empty();  // the host resends everything from expectedLine
+        Serial.print(F("rs N"));
+        Serial.println(expectedLine);
+    }
+    awaitingResend = true;
+    lastDiscarded  = discarded;
+}
+
+static bool acceptLine(String& line, long& number){
+    /*
+    Returns true if the line should run, with any N<n> and *<checksum> stripped
+    and number set to n (-1 for an un-numbered line).
+    */
+    number = -1;
+    if (line.startsWith("M110")){
+        expectedLine   = extractGcodeValue(line, 'N', 1);
+        numberedOnly   = true;
+        awaitingResend = false;
+        Serial.println(F("ok"));
+        return false;
+    }
+    int star = line.indexOf('*');
+    if (line[0] != 'N' || star < 0){
+        if (!numberedOnly){return true;}
+        if (!awaitingResend){requestResend(expectedLine);}
+        return false;
+    }
+    byte sum = 0;
+    for (int i = 0; i < star; i++){
+        sum ^= line[i];
+    }
+    unsigned int end = 1;
+    while (end < line.length() && isDigit(line[end])){end++;}
+    bool good = end > 1 && star + 1 < int(line.length());
+    for (unsigned int i = star + 1; i < line.length(); i++){
+        good = good && isDigit(line[i]);
+    }
+    if (!good || line.substring(star + 1).toInt() != sum){
+        if (!awaitingResend){requestResend(expectedLine);}
+        return false;
+    }
+    number       = line.substring(1, end).toInt();
+    numberedOnly = true;
+    if (number < expectedLine){
+        Serial.print(F("ok N"));
+        Serial.println(number);
+        return false;
+    }
+    if (number > expectedLine){
+        requestResend(number);
+        return false;
+    }
+    expectedLine++;
+    awaitingResend = false;
+    line = line.substring(end, star);
+    line.trim();
+    return true;
+}
+
 void gcodeExecuteLoop(){
   byte status;
+  long number;
   if (incSerialBuffer.numberOfLines() > 0){
       SIM_MARK(SIM_LINE_START);
       incSerialBuffer.prettyReadLine(readyCommandString);
+      if (!acceptLine(readyCommandString, number)){
+          readyCommandString = "";
+          SIM_MARK(SIM_LINE_END);
+          return;
+      }
+      lineInProgress = max(number, 0L);
       sanitizeCommandString(readyCommandString);
       status = interpretCommandString(readyCommandString);
       readyCommandString = "";
+      lineInProgress = 0;
 
       // Get next line of GCode
-      if (!sys.stop){reportStatusMessage(status);}
+      if (!sys.stop){
+          if (number >= 0 && status == STATUS_OK){
+              Serial.print(F("ok N"));
+              Serial.println(number);
+          }
+          else {
+              reportStatusMessage(status);
+          }
+      }
       SIM_MARK(SIM_LINE_END);
   }
 }

@@ -2,10 +2,12 @@
 """Checks a harness trace against the gcode it ran: path deviation, speed against feed, acceleration.
 
 usage: analyze.py <trace.csv> <job.gcode> [accel mm/s^2] [max feed mm/min] [raw]
+ANALYZE_FROM=<s> only checks acceleration after that simulated time.
 raw skips matching to the gcode (stock firmware starts each move's Z from the encoder, so its
 path is not the gcode's) and reports XY speeds between consecutive setpoints only.
 """
 import math
+import os
 import re
 import sys
 
@@ -129,6 +131,9 @@ def main():
         max_ratio = max(max_ratio, v / limit)
         if v > limit * 1.001:
             over += 1
+        if steps[k][0] / 16e6 < float(os.environ.get("ANALYZE_FROM", 0)):
+            prev_v = v
+            continue
         if prev_v is not None and abs(v - prev_v) / TICK > max_dv:
             max_dv, worst_dv = abs(v - prev_v) / TICK, round(steps[k][0] / 16e6, 3)
         prev_v = v

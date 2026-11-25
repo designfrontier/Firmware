@@ -1,0 +1,118 @@
+# Planner build: serial protocol additions
+
+This build is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
+acceleration settings, and the executing line in status reports. Everything not listed here is
+unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
+and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
+
+## Detecting the build
+
+`B05` replies with three lines:
+
+```
+Firmware Version 51.29
+Capabilities: planner line-numbers accel-settings status-line
+ok
+```
+
+The version line has not changed. The capabilities line is new, and its words are separated by spaces:
+
+| Word | Meaning |
+|---|---|
+| `planner` | moves are queued, and `ok` means queued (below) |
+| `line-numbers` | `N<n> ... *<sum>` lines, `ok N<n>`, `rs N<n>`, `M110` |
+| `accel-settings` | `$47` and `$48` |
+| `status-line` | `[PE:]` carries the executing line and the queue length |
+
+`B05`, like every `B` line, waits for the planner queue to drain before it runs.
+
+## Planner and `ok`
+
+- **Queued moves:** `G0`, `G1`, `G2` and `G3` go into a queue of up to 15 moves, and their `ok` is sent once they are queued. An arc's `ok` comes once its last chord is queued.
+- **Full queue:** a move line blocks until a slot frees.
+- **Drain points:** these lines wait for every queued move to finish before they run:
+  - `G4`, `G10` and `G38`
+  - every `M`, `S`, `B` and `$` line
+  - a `Z` change that needs the manual-Z prompt
+
+  To learn when motion has ended, send `G4 P0` and wait for its `ok`.
+- **Stops:** `!`, `ALARM:` (sled not keeping up), a failed probe and a buffer overflow each empty the queue and the serial ring at once. Queued moves that had already been acknowledged never run.
+
+## Numbered lines
+
+```
+N<n> <line>*<sum>
+```
+
+- **`n`:** a decimal line number.
+- **`<line>`:** the gcode, B, `$` or M text exactly as for 51.292.
+- **`<sum>`:** the XOR of every byte before the `*`, written in decimal (0–255). The XOR includes the `N`, the number and the space.
+- **Text rules:** send the line in upper case, with no leading or trailing whitespace and no comments. The firmware trims and upper-cases the line before it checks the sum.
+- **Echo:** the firmware echoes `<line>` without the `N` and the sum.
+
+The firmware keeps an expected number `E`, which is 1 at boot. For each numbered line:
+
+| Case | Firmware |
+|---|---|
+| sum good, `n == E` | runs or queues the line as usual, `E = n + 1`, replies `ok N<n>` (`error: ...` instead if the line fails, as today, and the error counts as the line's ack) |
+| sum good, `n < E` | duplicate: replies `ok N<n>` and does not run it again (no echo) |
+| sum good, `n > E` | a line was lost: discards it, empties its serial ring and replies `rs N<E>` |
+| bad sum, no digits after `*`, or no number after `N` | discards it, empties its serial ring and replies `rs N<E>` |
+| un-numbered line in numbered mode (anything but `M110`) | handled as a bad sum |
+
+**One `rs` per gap.** After an `rs`, the firmware discards further numbered lines silently until `N<E>` arrives. There is one exception: a line whose number is at or below the last discarded number means the host has started a new resend pass and its copy of `N<E>` was lost too. That line gets another `rs N<E>`, and the ring is emptied again. Lines with a bad sum never trigger a second `rs`.
+
+**Numbered mode** starts with `M110` or with the first good numbered line, and lasts until boot or a soft reset. In numbered mode every line must be numbered except `M110`.
+
+### `M110 N<n>`
+
+Send it un-numbered and without a sum. It sets `E = n` (`E = 1` if there is no `N`), turns numbered mode on, clears any pending resend and replies with a plain `ok`. It does not wait for the queue. Send `M110 N<first>` before the first numbered line of a job, and again after any stop.
+
+### What resets the counter
+
+| Event | `E` | Numbered mode | Queue and serial ring |
+|---|---|---|---|
+| Boot or power-on | 1 | off | empty |
+| Soft reset (0x18 or backtick) | 1 | off | emptied |
+| `!` | unchanged | unchanged | emptied; the line being run gets no `ok` |
+| `ALARM:`, failed probe, buffer overflow | unchanged | unchanged | emptied; no `ok` for the lines held |
+| `~` | unchanged | unchanged | unchanged |
+| `M110 N<n>` | `n` | on | unchanged |
+
+After any stop, `E` counts the lines taken from the ring, including the one that was interrupted. Don't rely on its value: send `M110 N<n>` for the line you resume from.
+
+### Host algorithm (the one the simavr tests use)
+
+- **Window:** keep a FIFO of sent copies, each with its byte count (including `\n`) and its number. Send while the bytes in the FIFO plus the next line fit in 127.
+- **`ok N<n>`:** pop the FIFO up to and including the first copy numbered `n`. Copies ahead of it were consumed (the ring is FIFO). An `ok N<n>` with no matching copy is a late duplicate; ignore it.
+- **`rs N<e>`:** every copy sent so far is either lost or will be discarded. Mark them stale, but keep counting their bytes until the next `ok N` arrives, which frees the stale copies too. Rewind to line `e`. Until that `ok`, keep at most one line (the resend of `e`) in flight.
+- **Timeout:** this covers the case where nothing follows a lost line, or the resend of `e` is lost. If no `ok N` or `rs` has come for a second, and a status report since then shows `space` 127 and fewer than 15 queued blocks, everything in flight was consumed or lost. Drop the FIFO and resend from the line after the last `ok N`; any duplicates are acknowledged without running.
+- **Lost `ok`:** harmless, because the next `ok N` covers it. A resend of an already-run line only gets `ok N<n>`.
+- **`error: ...`:** it acknowledges the oldest copy that has not been discarded, as today.
+
+## Status report
+
+```
+<Idle,MPos:x,y,z,WPos:0.000,0.000,0.000>
+[PE:lErr,rErr,space,lChain,rChain,line,queued]
+```
+
+Two fields are added at the end of `[PE:]`. Parsers that read the first five fields are not affected (WebControl's `parse_position_error` reads fields 0–4).
+
+- **`line`:** the `N` of the line whose move is running now (the oldest queued block). With nothing queued, it is the `N` of the line being run, such as a dwell, an M line or a pause. It is 0 when idle or when the line was un-numbered. Every chord of an arc carries its arc's line number.
+- **`queued`:** the number of moves in the queue, including the running one (0–15).
+
+**Resuming after a stop.** The lines before `line` in the last report had finished. `line` itself was running, so resume from it (send `M110 N<line>`, then resend from `line`). Reports come every 200 ms or more, so `line` can be up to one report old.
+
+## Settings
+
+| Key | Meaning | Default | Valid |
+|---|---|---|---|
+| `$47` | acceleration along the path, mm/s² | 50 | > 0 |
+| `$48` | junction deviation (grbl's cornering tolerance), mm | 0.01 | > 0 |
+
+- **Invalid values:** a value ≤ 0 replies `error: Invalid statement` and is not stored.
+- **When they apply:** a `$` line drains the queue first, so a new value applies from the next move.
+- **`$$`:** both keys are listed after `$46`.
+- **EEPROM:** the values are stored after 51.292's settings block. The settings version stays 7, so flashing this build over 51.292 keeps every setting, and `$47`/`$48` start at their defaults. On load, an `$47` outside (0, 1000] or a `$48` outside (0, 10] is reset to its default. Flashing 51.292 back also keeps every setting.
+- **Unused elsewhere:** neither key exists in stock 1.26 (e1e0d02), holey 51.27 (950fb23) or 51.292 (0064955); they reply `error: Invalid statement` there.

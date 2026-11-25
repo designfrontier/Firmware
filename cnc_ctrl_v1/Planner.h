@@ -18,8 +18,8 @@
 #define planner_h
 
 #define PLANNER_BLOCKS      16     // ring size; holds PLANNER_BLOCKS - 1 queued lines
-#define ACCELERATION        100.0  // mm/s^2 along the path
-#define JUNCTION_DEVIATION  0.05   // mm, grbl's cornering tolerance
+#define DEFAULT_ACCELERATION        50.0   // mm/s^2 along the path, $47
+#define DEFAULT_JUNCTION_DEVIATION  0.01   // mm, grbl's cornering tolerance, $48
 #define ARC_TOLERANCE       0.01   // mm, chord error of arc segments
 
 void  plannerReset();
@@ -28,5 +28,6 @@ void  plannerDrain();
 void  plannerPosition(float*, float*, float*);
 void  plannerLine(const float&, const float&, const float&, float);
 void  plannerTick();
+void  plannerReport(long*, byte*);
 
 #endif
