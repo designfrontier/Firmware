@@ -195,6 +195,7 @@ void reportMaslowSettings() {
     Serial.print(F("$46=")); Serial.println(sysSettings.sledWeight, 8);
     Serial.print(F("$47=")); Serial.println(sysSettings.acceleration, 8);
     Serial.print(F("$48=")); Serial.println(sysSettings.junctionDeviation, 8);
+    Serial.print(F("$49=")); Serial.println(sysSettings.feedForward, 8);
     Serial.print(F("$63=")); Serial.println(sysSettings.zAxisUpperLimit, 8);
     Serial.print(F("$64=")); Serial.println(sysSettings.zAxisLowerLimit, 8);
     Serial.print(F("$60=")); Serial.println(sysSettings.spindleMin, 8);
@@ -250,7 +251,8 @@ void reportMaslowSettings() {
     Serial.print(F(" (chain stretch factor, m/m/N)\r\n$46=")); Serial.print(sysSettings.sledWeight,8);
     Serial.print(F(" (Sled Weight, N)\r\n$47=")); Serial.print(sysSettings.acceleration,8);
     Serial.print(F(" (acceleration, mm/s^2)\r\n$48=")); Serial.print(sysSettings.junctionDeviation,8);
-    Serial.print(F(" (junction deviation, mm)\r\n$63=")); Serial.print(sysSettings.zAxisUpperLimit,8);
+    Serial.print(F(" (junction deviation, mm)\r\n$49=")); Serial.print(sysSettings.feedForward,8);
+    Serial.print(F(" (feed-forward gain)\r\n$63=")); Serial.print(sysSettings.zAxisUpperLimit,8);
     Serial.print(F(" (soft Z axis Upper limit, N)\r\n$64=")); Serial.print(sysSettings.zAxisLowerLimit,8);
     Serial.print(F(" (soft Z axis Lower limit, N)\r\n$60=")); Serial.print(sysSettings.spindleMin,8);
     Serial.print(F(" (Spindle min, N)\r\n$61=")); Serial.print(sysSettings.spindleMax,8);

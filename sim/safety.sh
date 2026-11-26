@@ -36,8 +36,8 @@ echo "== boot on settings a stock 51.292 wrote (EEPROM carried over, as a flash 
 base="$out/base/.pio/build/simprobe/firmware.elf"
 printf 'B99 ON\n$15=800\n$7=2\n$46=100\nG4 P1\n' > "$out/setup-stock.gcode"
 echo 'G4 P1' > "$out/empty-job.gcode"
-EEPROM_OUT="$out/stock.eeprom" "$here/run.sh" "$base" "$out/setup-stock.gcode" "$out/empty-job.gcode" "$out/safe-stock" wait > /dev/null
+SETUP_EXTRA= EEPROM_OUT="$out/stock.eeprom" "$here/run.sh" "$base" "$out/setup-stock.gcode" "$out/empty-job.gcode" "$out/safe-stock" wait > /dev/null
 printf '$$\n' > "$out/dump.gcode"
-EEPROM_IN="$out/stock.eeprom" run "$out/empty-job.gcode" "$out/dump.gcode" "$out/safe-upgrade" wait > /dev/null
+SETUP_EXTRA= EEPROM_IN="$out/stock.eeprom" run "$out/empty-job.gcode" "$out/dump.gcode" "$out/safe-upgrade" wait > /dev/null
 { grep -cE 'EEPROM read fail' "$out/safe-upgrade.log" || true; } | sed 's/^/EEPROM read fail lines: /'
-grep -E '\$(7|15|46|47|48)=' "$out/safe-upgrade.log" | cut -d' ' -f2
+grep -E '\$(7|15|46|47|48|49)=' "$out/safe-upgrade.log" | cut -d' ' -f2

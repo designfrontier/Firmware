@@ -130,6 +130,7 @@ void runsOnATimer(){
     movementUpdated = false;
     leftAxis.computePID();
     rightAxis.computePID();
+    SIM_CHAINS();
     zAxis.computePID();
     plannerTick();
     SREG = sreg;

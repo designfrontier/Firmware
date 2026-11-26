@@ -42,6 +42,7 @@ void settingsLoadFromEEprom(){
           // Bytes an older firmware left after its settings: keep only plausible values
           if (!(sysSettings.acceleration > 0 && sysSettings.acceleration <= 1000)){sysSettings.acceleration = DEFAULT_ACCELERATION;}
           if (!(sysSettings.junctionDeviation > 0 && sysSettings.junctionDeviation <= 10)){sysSettings.junctionDeviation = DEFAULT_JUNCTION_DEVIATION;}
+          if (!(sysSettings.feedForward >= 0 && sysSettings.feedForward <= MAX_FEED_FORWARD)){sysSettings.feedForward = 0;}
     }
     else {
       reportStatusMessage(STATUS_SETTING_READ_FAIL);
@@ -120,6 +121,7 @@ void settingsReset() {
     sysSettings.eepromValidData = EEPROMVALIDDATA; // byte eepromValidData;1
     sysSettings.acceleration = DEFAULT_ACCELERATION;
     sysSettings.junctionDeviation = DEFAULT_JUNCTION_DEVIATION;
+    sysSettings.feedForward = 0;
 }        // 39 * 4 bytes, 6* 2 bytes, 6* 1 byte = 152+12+7= 174 bytes
 
 void settingsWipe(byte resetType){
@@ -450,6 +452,10 @@ byte settingsStoreGlobalSetting(const byte& parameter,const float& value){
         case 48:
               if (!(value > 0)){return(STATUS_INVALID_STATEMENT);}
               sysSettings.junctionDeviation = value;
+              break;
+        case 49:
+              if (!(value >= 0 && value <= MAX_FEED_FORWARD)){return(STATUS_INVALID_STATEMENT);}
+              sysSettings.feedForward = value;
               break;
         case 63:
               sysSettings.zAxisUpperLimit = value;

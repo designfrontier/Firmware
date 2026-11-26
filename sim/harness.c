@@ -36,7 +36,7 @@ typedef struct { char **v; int n; } lines_t;
 
 static avr_t *avr;
 static uint16_t traceAddr, brkAddr;
-static FILE *logf, *tracef;
+static FILE *logf, *tracef, *chainsf;
 static avr_irq_t *uartIn;
 static int xon = 1;
 
@@ -222,6 +222,11 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         uint64_t c = now - isrStart;
         isrTotal += c;
         if (counting) { maxInto(&isrMax, &isrSum, &isrN, c); isrHist[c * 10 / TICK_CYCLES > 10 ? 10 : c * 10 / TICK_CYCLES]++; }
+        if (jobStart) {
+            fprintf(chainsf, "%llu", (unsigned long long)now);
+            for (int i = 0; i < 6; i++) fprintf(chainsf, ",%.5f", readFloat(traceAddr + 12 + 4 * i));
+            fputc('\n', chainsf);
+        }
         break;
     }
     case STEP_START: stepStart = now; stepIsr = isrTotal; break;
@@ -386,6 +391,8 @@ int main(int argc, char **argv) {
     char path[1024];
     snprintf(path, sizeof path, "%s.log", argv[6]); logf = fopen(path, "w");
     snprintf(path, sizeof path, "%s.trace.csv", argv[6]); tracef = fopen(path, "w");
+    // Every tick: left setpoint, encoder, RPM request, then the same for right (Sim.h SIM_CHAINS)
+    snprintf(path, sizeof path, "%s.chains.csv", argv[6]); chainsf = fopen(path, "w");
 
     elf_firmware_t fw = {0};
     if (elf_read_firmware(argv[1], &fw)) { fprintf(stderr, "cannot read %s\n", argv[1]); return 1; }
@@ -482,6 +489,6 @@ int main(int argc, char **argv) {
         fwrite(ee.ee, 1, sizeof eeprom, eeout);
         fclose(eeout);
     }
-    fclose(logf); fclose(tracef);
+    fclose(logf); fclose(tracef); fclose(chainsf);
     return 0;
 }

@@ -1,7 +1,7 @@
 # Planner build: serial protocol additions
 
 This build is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
-acceleration settings, and the executing line in status reports. Everything not listed here is
+acceleration settings, velocity feed-forward, and the executing line in status reports. Everything not listed here is
 unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
 and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
 
@@ -11,7 +11,7 @@ and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
 
 ```
 Firmware Version 51.29
-Capabilities: planner line-numbers accel-settings status-line
+Capabilities: planner line-numbers accel-settings status-line feed-forward
 ok
 ```
 
@@ -23,6 +23,7 @@ The version line has not changed. The capabilities line is new, and its words ar
 | `line-numbers` | `N<n> ... *<sum>` lines, `ok N<n>`, `rs N<n>`, `M110` |
 | `accel-settings` | `$47` and `$48` |
 | `status-line` | `[PE:]` carries the executing line and the queue length |
+| `feed-forward` | `$49` |
 
 `B05`, like every `B` line, waits for the planner queue to drain before it runs.
 
@@ -110,9 +111,11 @@ Two fields are added at the end of `[PE:]`. Parsers that read the first five fie
 |---|---|---|---|
 | `$47` | acceleration along the path, mm/s² | 50 | > 0 |
 | `$48` | junction deviation (grbl's cornering tolerance), mm | 0.01 | > 0 |
+| `$49` | feed-forward gain on the left and right chains | 0 (off) | 0 to 1.5 |
 
-- **Invalid values:** a value ≤ 0 replies `error: Invalid statement` and is not stored.
+- **Invalid values:** a `$47` or `$48` ≤ 0, or a `$49` outside 0 to 1.5, replies `error: Invalid statement` and is not stored.
 - **When they apply:** a `$` line drains the queue first, so a new value applies from the next move.
-- **`$$`:** both keys are listed after `$46`.
-- **EEPROM:** the values are stored after 51.292's settings block. The settings version stays 7, so flashing this build over 51.292 keeps every setting, and `$47`/`$48` start at their defaults. On load, an `$47` outside (0, 1000] or a `$48` outside (0, 10] is reset to its default. Flashing 51.292 back also keeps every setting.
-- **Unused elsewhere:** neither key exists in stock 1.26 (e1e0d02), holey 51.27 (950fb23) or 51.292 (0064955); they reply `error: Invalid statement` there.
+- **`$$`:** the keys are listed after `$46`.
+- **EEPROM:** the values are stored after 51.292's settings block. The settings version stays 7, so flashing this build over 51.292 keeps every setting, and `$47`/`$48`/`$49` start at their defaults. On load, an `$47` outside (0, 1000], a `$48` outside (0, 10] or a `$49` outside [0, 1.5] is reset to its default. Flashing 51.292 back also keeps every setting.
+- **Feed-forward:** on each 10 ms tick of a planned move, the left and right chain setpoints' change since the last tick, as motor RPM, times `$49` is added to the position PID's RPM request, and the total stays within ±20 RPM. It is zero on the first tick of a move from rest and whenever a chain length is set or the axes stop (`!`, an alarm, a B-code that sets chain lengths). Z, and chain moves the planner does not run (`B02`, `B09`, `B15`), get none. At `$49=0` the motor commands are those of the build without it. The gain to try is the one that brings the mean following error at speed nearest zero without overshooting at stops: start at 0.5.
+- **Unused elsewhere:** none of these keys exist in stock 1.26 (e1e0d02), holey 51.27 (950fb23) or 51.292 (0064955); they reply `error: Invalid statement` there.

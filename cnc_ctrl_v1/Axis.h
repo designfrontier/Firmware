@@ -21,7 +21,7 @@
     class Axis{
         public:
             void   setup(const int& pwmPin, const int& directionPin1, const int& directionPin2, const int& encoderPin1, const int& encoderPin2, const char& axisName, const unsigned long& loopInterval);
-            void   write(const float& targetPosition);
+            void   write(const float& targetPosition, const bool& feedForward = false);
             float  read();
             void   set(const float& newAxisPosition);
             void   setSteps(const long& steps);
@@ -59,6 +59,7 @@
             volatile double _pidSetpoint;
             volatile double _pidInput; 
             volatile double _pidOutput;
+            volatile double _feedForward;  // RPM, used by the next computePID only
             float      *_Kp, *_Ki, *_Kd;
             PID        _pidController;
             float      *_mmPerRotation;

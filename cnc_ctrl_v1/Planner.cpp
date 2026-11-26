@@ -171,6 +171,7 @@ void plannerTick(){
     SIM_MARK(SIM_STEP_START);
 
     const float dt = LOOPINTERVAL / 1000000.0;
+    bool flowing     = speed > 0;  // no feed-forward on the jump to where the last move left the setpoint
     planBlock* block = &blocks[tail];
     byte next        = nextIndex(tail);
     float exitSqr    = (next == head) ? 0 : blocks[next].entrySqr;
@@ -211,8 +212,8 @@ void plannerTick(){
     float aChainLength;
     float bChainLength;
     kinematics.inverse(x, y, &aChainLength, &bChainLength);
-    leftAxis.write(aChainLength);
-    rightAxis.write(bChainLength);
+    leftAxis.write(aChainLength, flowing);
+    rightAxis.write(bChainLength, flowing);
     if (sysSettings.zAxisAttached){
         zAxis.write(z);
     }

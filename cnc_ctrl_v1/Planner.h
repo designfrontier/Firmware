@@ -20,6 +20,7 @@
 #define PLANNER_BLOCKS      16     // ring size; holds PLANNER_BLOCKS - 1 queued lines
 #define DEFAULT_ACCELERATION        50.0   // mm/s^2 along the path, $47
 #define DEFAULT_JUNCTION_DEVIATION  0.01   // mm, grbl's cornering tolerance, $48
+#define MAX_FEED_FORWARD    1.5    // $49, the fraction of the chain speed fed to the motors
 #define ARC_TOLERANCE       0.01   // mm, chord error of arc segments
 
 void  plannerReset();

@@ -45,7 +45,7 @@ void   Axis::initializePID(const unsigned long& loopInterval){
     _pidController.SetSampleTime( loopInterval / 1000);
 }
 
-void    Axis::write(const float& targetPosition){
+void    Axis::write(const float& targetPosition, const bool& feedForward){
 
    _timeLastMoved = millis();
 
@@ -64,7 +64,9 @@ void    Axis::write(const float& targetPosition){
    }
 
    // update target position
-   _pidSetpoint   =  targetPosition/ *_mmPerRotation;
+   double newSetpoint = targetPosition/ *_mmPerRotation;
+   _feedForward   =  feedForward ? sysSettings.feedForward * (newSetpoint - _pidSetpoint) * (60000000.0 / LOOPINTERVAL) : 0;
+   _pidSetpoint   =  newSetpoint;
    return;
 }
 
@@ -98,6 +100,7 @@ void   Axis::set(const float& newAxisPosition){
    }
    
     //reset everything to the new value
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){_feedForward = 0;}
     _pidSetpoint  =  newAxisPosition/ *_mmPerRotation;
     motorGearboxEncoder.encoder.write((newAxisPosition * *_encoderSteps)/ *_mmPerRotation);   
 }
@@ -112,6 +115,7 @@ long Axis::steps(){
 void   Axis::setSteps(const long& steps){
 
     //reset everything to the new value
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){_feedForward = 0;}
     _pidSetpoint  =  steps/ *_encoderSteps;
     motorGearboxEncoder.encoder.write(steps);
 
@@ -119,7 +123,9 @@ void   Axis::setSteps(const long& steps){
 
 void   Axis::computePID(){
 
-    
+    double feedForward = _feedForward;
+    _feedForward = 0;
+
       if (FAKE_SERVO_STATE == FAKE_SERVO_PERMITTED) {
           if (motorGearboxEncoder.motor.attached()){
             // Adds up to 10% error just to simulate servo noise
@@ -136,7 +142,8 @@ void   Axis::computePID(){
     _pidInput      =  motorGearboxEncoder.encoder.read()/ *_encoderSteps;
 
     if (_pidController.Compute()){
-        // Only write output if the PID calculation was performed
+        // Only write output if the PID calculation was performed; REVERSE, so a lengthening chain needs negative RPM
+        _pidOutput = constrain(_pidOutput - feedForward, -20, 20);
         motorGearboxEncoder.write(_pidOutput);
     }
 
@@ -293,6 +300,7 @@ void   Axis::stop(){
     */
 
     _timeLastMoved = millis();
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){_feedForward = 0;}
     _pidSetpoint   = read()/ *_mmPerRotation;
 
 }
