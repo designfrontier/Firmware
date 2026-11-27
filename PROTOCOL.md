@@ -1,6 +1,6 @@
 # Planner build: serial protocol additions
 
-This build is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
+This build, 51.30, is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
 acceleration settings, velocity feed-forward, the executing line and peak following error in status reports. Everything not listed here is
 unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
 and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
@@ -10,12 +10,14 @@ and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
 `B05` replies with three lines:
 
 ```
-Firmware Version 51.29
+Firmware Version 51.30
 Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error
 ok
 ```
 
-The version line has not changed. The capabilities line is new, and its words are separated by spaces:
+The version line reads 51.30 (51.292 reads 51.29). Nothing in the firmware depends on the version: it is printed
+only here, and the settings version stays 7 (Settings below). Use the capabilities, not the version, to detect
+features. The capabilities line is new, and its words are separated by spaces:
 
 | Word | Meaning |
 |---|---|
