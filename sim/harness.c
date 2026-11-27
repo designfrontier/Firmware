@@ -5,6 +5,7 @@
 //        [wait|buffered] [stop-after-seconds] [max-seconds]
 // env: NUMBERED, FAULT, RESET_AT (s into the job) are described where they are read.
 // env: HOST_GAP_MS waits that long after each ok before sending; DEBUG_FROM/DEBUG_TO (s) print probes.
+// env: PROFILE=<path> writes the job's cycles per program address, in a line, between lines and in the timer tick (see profile.py).
 // env: BRIDGE=1 ignores the gcode files and serves UART0 on a pty in real time instead (see bridge.sh).
 
 #include <stdio.h>
@@ -77,6 +78,8 @@ static int hostLen, ctlLen;
 static volatile sig_atomic_t quit;
 static uint64_t cycleBase, nextPoll;  // cycles before the last reset, which zeroes avr->cycle
 static void onSignal(int sig) { quit = 1; }
+static uint64_t profMain[0x20000], profTick[0x20000], profLine[0x20000];
+static int inTick, inLine;
 
 static void readLines(const char *path, lines_t *l) {
     FILE *f = fopen(path, "r");
@@ -135,12 +138,25 @@ static void sendNext(void) {
     }
 }
 
+// A host at another baud than the firmware's UBRR0 gets garbage (here, no newlines) and sends it.
+static int baudMismatch(void) {
+    struct termios t;
+    if (tcgetattr(pty, &t)) return 0;
+    double host = cfgetospeed(&t), ubrr = avr->data[0xC4] | (avr->data[0xC5] & 0x0F) << 8;
+    double firmware = HZ / ((avr->data[0xC0] & 2 ? 8 : 16) * (ubrr + 1));
+    int mismatch = host > 0 && (host > firmware ? host - firmware : firmware - host) > firmware * 0.05;
+    static int was;
+    if (mismatch != was) fprintf(logf, "%.3f !!! host at %.0f baud, firmware at %.0f%s\n", secs(), host, firmware, mismatch ? ": garbage" : "");
+    return was = mismatch;
+}
+
 static void bridgeOut(void) {
     if (dropOks && !strncmp(outLine, "ok N", 4)) { dropOks--; fprintf(logf, "%.3f !!! dropped %s\n", secs(), outLine); return; }
     if (dropResend && !strncmp(outLine, "rs N", 4)) { dropResend = 0; resendOf = atoi(outLine + 4); }
     if (!ptyOpen) return;
     char buf[520];
     int n = snprintf(buf, sizeof buf, "%s\r\n", outLine);
+    if (baudMismatch()) for (int i = 0; i < n; i++) buf[i] |= 0xF0;
     (void)!write(pty, buf, n);
 }
 
@@ -212,6 +228,7 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         fprintf(stderr, "%.3f mark %d\n", ms(now), v);
     switch (v) {
     case ISR_START:
+        inTick = 1;
         isrStart = now;
         if (counting && inMove && !stepSinceIsr && lastIsr) missed++;
         if (counting && inMove) moveTicks++;
@@ -219,6 +236,7 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         lastIsr = now;
         break;
     case ISR_END: {
+        inTick = 0;
         uint64_t c = now - isrStart;
         isrTotal += c;
         if (counting) { maxInto(&isrMax, &isrSum, &isrN, c); isrHist[c * 10 / TICK_CYCLES > 10 ? 10 : c * 10 / TICK_CYCLES]++; }
@@ -244,16 +262,19 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
                 readFloat(traceAddr + 4), readFloat(traceAddr + 8));
         break;
     }
-    case LINE_START: lineStart = now; lineIsr = isrTotal; parsed = 0; break;
+    case LINE_START: inLine = 1; lineStart = now; lineIsr = isrTotal; parsed = 0; break;
     case MOVE_START:
+        inLine = 0;
         if (!parsed && counting) maxInto(&parseMax, &parseSum, &parseN, now - lineStart - (isrTotal - lineIsr));
         parsed = 1;
         inMove++;
         break;
     case LINE_END:
+        inLine = 0;
         if (!parsed && counting) maxInto(&lineMax, &lineSum, &lineN, now - lineStart - (isrTotal - lineIsr));
         break;
     case MOVE_END:
+        inLine = 1;
         if (inMove) inMove--;
         stepSinceIsr = 1;
         lastMotion = now;
@@ -328,6 +349,7 @@ static void bridgePoll(void) {
     ptyOpen = open;
     char buf[256];
     int n = open && (p.revents & POLLIN) ? read(pty, buf, sizeof buf) : 0;
+    if (n > 0 && baudMismatch()) n = 0;
     for (int i = 0; i < n; i++) {
         char c = buf[i];
         if (strchr("!~?`\x18", c)) {
@@ -419,9 +441,13 @@ int main(int argc, char **argv) {
     avr_register_io_write(avr, GPIOR0, mark, NULL);
 
     if (bridge) bridgeOpen(argv[6]);
+    const char *profile = getenv("PROFILE");
     int state = cpu_Running;
     while (state != cpu_Done && state != cpu_Crashed && phase != 4 && avr->cycle < maxCycles && !quit) {
+        avr_flashaddr_t pc = avr->pc;
+        uint64_t before = avr->cycle;
         state = avr_run(avr);
+        if (profile && jobStart && phase >= 2 && phase < 4) (inTick ? profTick : inLine ? profLine : profMain)[(pc >> 1) & 0x1FFFF] += avr->cycle - before;
         if (bridge && avr->cycle >= nextPoll) { nextPoll = avr->cycle + HZ / 10000; bridgePoll(); }
         uint16_t sp = avr->data[R_SPL] | (avr->data[R_SPH] << 8);
         if (sp < minSp && avr->cycle > 1000) minSp = sp;
@@ -480,12 +506,20 @@ int main(int argc, char **argv) {
            (unsigned long long)planN);
     printf("ticks in moves %llu, missed %llu, overruns %llu, idle events %llu\n", (unsigned long long)moveTicks,
            (unsigned long long)missed, (unsigned long long)overruns, (unsigned long long)idles);
-    printf("longest stretch with interrupts off ms: %.3f (the UART overruns past ~0.52 ms of 57600 baud input)\n",
+    printf("longest stretch with interrupts off ms: %.3f (the UART overruns past 3 bytes: 0.26 ms at 115200 baud)\n",
            ms(cliMax));
     printf("isr histogram (%% of tick, 10%% bins):");
     for (int i = 0; i < 11; i++) printf(" %llu", (unsigned long long)isrHist[i]);
     printf("\nmin SP 0x%04x, max heap end 0x%04x, stack+heap free margin %d bytes\n", minSp, maxBrk,
            (int)minSp - (int)maxBrk);
+    if (profile) {
+        FILE *pf = fopen(profile, "w");
+        for (int i = 0; i < 0x20000; i++)
+            if (profMain[i] || profTick[i] || profLine[i])
+                fprintf(pf, "%x %llu %llu %llu\n", i * 2, (unsigned long long)profLine[i], (unsigned long long)profMain[i],
+                        (unsigned long long)profTick[i]);
+        fclose(pf);
+    }
     if (getenv("EEPROM_OUT")) {
         avr_ioctl(avr, AVR_IOCTL_EEPROM_GET, &ee);
         FILE *eeout = fopen(getenv("EEPROM_OUT"), "wb");

@@ -12,6 +12,10 @@ timer="$out/simavr/simavr/sim/avr_timer.c"
 grep -q 'dual-slope' "$timer" || sed -i.orig 's|^\(\t*\)p->tov_cycles = prescaler \* (top+1);|\1p->tov_cycles = prescaler * (top+1); /* dual-slope */\
 \1if (p->wgm_op_mode_kind == avr_timer_wgm_pwm \|\| p->wgm_op_mode_kind == avr_timer_wgm_fc_pwm) p->tov_cycles = prescaler * 2 * top;|' "$timer"
 grep -q 'dual-slope' "$timer"
+# simavr counts a parity bit in every UART frame; the firmware's 8N1 has none, so bytes took 11 bit times, not 10.
+uart="$out/simavr/simavr/sim/avr_uart.c"
+sed -i.orig 's|+ 1 /\* parity \*/ +|+ 0 /* parity: 8N1 */ +|' "$uart"
+grep -q 'parity: 8N1' "$uart"
 make -s -C "$out/simavr/simavr" HOMEBREW_PREFIX="$brew" AVR_ROOT="$avr/avr/" AVR="$avr/bin/avr-" RELEASE=1 libsimavr >/dev/null
 lib="$(ls -d "$out"/simavr/simavr/obj-*)"
 mkdir -p "$out/include/simavr"

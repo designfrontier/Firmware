@@ -4,6 +4,7 @@
 # <prefix>.log; the setpoint trace to <prefix>.trace.csv. Write faults to the FIFO <prefix>.ctl, one per line:
 # drop (the next numbered or G host line), corrupt (the next numbered one), dropok (the next "ok N"), droprs (the next numbered line and its
 # resend), reset, trace <path> (start a new trace file). Opening the pty resets the Mega, as DTR does (NORESET=1 not).
+# A host whose baud (pty-baud.dylib puts it in the pty termios) is not the firmware's sends and gets garbage.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 nm="${AVR_TOOLCHAIN:-$HOME/.platformio/packages/toolchain-atmelavr}/bin/avr-nm"
