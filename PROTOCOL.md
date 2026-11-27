@@ -1,7 +1,7 @@
 # Planner build: serial protocol additions
 
 This build is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
-acceleration settings, velocity feed-forward, and the executing line in status reports. Everything not listed here is
+acceleration settings, velocity feed-forward, the executing line and peak following error in status reports. Everything not listed here is
 unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
 and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
 
@@ -11,7 +11,7 @@ and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
 
 ```
 Firmware Version 51.29
-Capabilities: planner line-numbers accel-settings status-line feed-forward
+Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error
 ok
 ```
 
@@ -24,6 +24,7 @@ The version line has not changed. The capabilities line is new, and its words ar
 | `accel-settings` | `$47` and `$48` |
 | `status-line` | `[PE:]` carries the executing line and the queue length |
 | `feed-forward` | `$49` |
+| `peak-error` | `[PE:]` carries each chain's peak error since the last report |
 
 `B05`, like every `B` line, waits for the planner queue to drain before it runs.
 
@@ -95,13 +96,14 @@ After any stop, `E` counts the lines taken from the ring, including the one that
 
 ```
 <Idle,MPos:x,y,z,WPos:0.000,0.000,0.000>
-[PE:lErr,rErr,space,lChain,rChain,line,queued]
+[PE:lErr,rErr,space,lChain,rChain,line,queued,lAhead,lBehind,rAhead,rBehind]
 ```
 
-Two fields are added at the end of `[PE:]`. Parsers that read the first five fields are not affected (WebControl's `parse_position_error` reads fields 0–4).
+Six fields are added at the end of `[PE:]`. Parsers that read the first five fields are not affected (WebControl's `parse_position_error` reads fields 0–4).
 
 - **`line`:** the `N` of the line whose move is running now (the oldest queued block). With nothing queued, it is the `N` of the line being run, such as a dwell, an M line or a pause. It is 0 when idle or when the line was un-numbered. Every chord of an arc carries its arc's line number.
 - **`queued`:** the number of moves in the queue, including the running one (0–15).
+- **`lAhead`, `lBehind`, `rAhead`, `rBehind`:** the largest following error of the left and right chain since the last report, each way, in mm with 2 decimals, both 0 or more. Every 10 ms tick takes the error, encoder − setpoint (as `lErr`/`rErr`), signed along the direction the setpoint last moved: positive is ahead, the chain past its setpoint (overshoot), negative is behind (lag). When the setpoint reverses, the old direction holds until the encoder reaches the setpoint, so lag never reads as ahead. Before the setpoint has first moved, the direction is lengthening. The four are copied and zeroed with interrupts off when the report is printed, so each tick counts in exactly one report. An overshoot where the setpoint turns back without stopping reads as behind.
 
 **Resuming after a stop.** The lines before `line` in the last report had finished. `line` itself was running, so resume from it (send `M110 N<line>`, then resend from `line`). Reports come every 200 ms or more, so `line` can be up to one report old.
 

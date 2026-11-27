@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Following error, overshoot at stops and motor acceleration from a harness <prefix>.chains.csv.
 
-usage: chains.py <chains.csv>, or chains.py <a.chains.csv> <b.chains.csv> to compare two runs tick by tick
+usage: chains.py <chains.csv>, or chains.py [--from-move] <a.chains.csv> <b.chains.csv> to compare two runs tick by tick
 """
 import sys
 
@@ -46,7 +46,23 @@ def same(a, b):
     print(f"{len(common)} ticks in both, {len(differ)} differ" + (f", the first at tick {differ[0]}" if differ else ""))
 
 
+def same_from_move(a, b):
+    """Tick by tick from each run's first setpoint change, for runs whose job starts on different ticks."""
+    runs = []
+    for f in (a, b):
+        rows = [line.rstrip().split(",")[1:] for line in open(f)]
+        start = next(k for k in range(1, len(rows)) if (rows[k][0], rows[k][3]) != (rows[k - 1][0], rows[k - 1][3]))
+        runs.append(rows[start - 1:])
+    n = min(map(len, runs))
+    setpoints = sum((x[0], x[3]) != (y[0], y[3]) for x, y in zip(*runs))
+    differ = [k for k in range(n) if runs[0][k] != runs[1][k]]
+    print(f"{n} ticks from the first move: setpoints differ in {setpoints}, setpoint/encoder/RPM rows in {len(differ)}"
+          + (f", the first at tick {differ[0]}" if differ else ""))
+
+
 def main():
+    if sys.argv[1] == "--from-move":
+        return same_from_move(sys.argv[2], sys.argv[3])
     if len(sys.argv) > 2:
         return same(sys.argv[1], sys.argv[2])
     rows = [[float(v) for v in line.split(",")[1:]] for line in open(sys.argv[1])]

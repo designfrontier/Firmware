@@ -130,6 +130,8 @@ void runsOnATimer(){
     movementUpdated = false;
     leftAxis.computePID();
     rightAxis.computePID();
+    leftAxis.trackPeaks();
+    rightAxis.trackPeaks();
     SIM_CHAINS();
     zAxis.computePID();
     plannerTick();

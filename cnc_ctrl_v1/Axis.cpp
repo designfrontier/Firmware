@@ -130,6 +130,9 @@ void   Axis::computePID(){
           if (motorGearboxEncoder.motor.attached()){
             // Adds up to 10% error just to simulate servo noise
             double rpm = (-1 * _pidOutput) * random(90, 110) / 100;
+            #ifdef SIM_LAG  // sim only: the motor reaches the requested speed gradually, so it can overshoot
+            rpm = _simRpm += (rpm - _simRpm) * SIM_LAG;
+            #endif
             unsigned long steps = motorGearboxEncoder.encoder.read() + round( rpm * *_encoderSteps * LOOPINTERVAL)/(60 * 1000000);
             motorGearboxEncoder.encoder.write(steps);
           }
@@ -368,3 +371,23 @@ void   Axis::test(){
 
 double  Axis::pidInput(){ return _pidInput * *_mmPerRotation;}
 double  Axis::pidOutput(){ return _pidOutput;}
+
+void   Axis::trackPeaks(){
+    // Called each tick. After a reversal the old direction holds until the encoder
+    // reaches the setpoint, so lag never reads as ahead
+    float sp = setpoint();
+    if (sp != _lastSetpoint){ _moveDirection = sp > _lastSetpoint ? 1 : -1; }
+    _lastSetpoint = sp;
+    float err = read() - sp;
+    if (err * _moveDirection <= 0){ _direction = _moveDirection; }
+    float ahead = err * _direction;
+    if (ahead > _peakAhead){ _peakAhead = ahead; }
+    if (-ahead > _peakBehind){ _peakBehind = -ahead; }
+}
+
+void   Axis::takePeaks(float& ahead, float& behind){
+    // Call with interrupts off
+    ahead = _peakAhead;
+    behind = _peakBehind;
+    _peakAhead = _peakBehind = 0;
+}

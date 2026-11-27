@@ -50,6 +50,8 @@
             double     pidInput();
             double     pidOutput();
             long  steps();
+            void   trackPeaks();
+            void   takePeaks(float& ahead, float& behind);
             
         private:
             int        _PWMread(int pin);
@@ -60,6 +62,11 @@
             volatile double _pidInput; 
             volatile double _pidOutput;
             volatile double _feedForward;  // RPM, used by the next computePID only
+            float      _lastSetpoint, _peakAhead, _peakBehind;
+            signed char _moveDirection = 1, _direction = 1;  // +1 lengthening; see trackPeaks()
+            #ifdef SIM_LAG
+            double     _simRpm;
+            #endif
             float      *_Kp, *_Ki, *_Kd;
             PID        _pidController;
             float      *_mmPerRotation;

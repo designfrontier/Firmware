@@ -29,6 +29,7 @@
 #define SIM_IDLE          10
 #define SIM_PLAN_START    11
 #define SIM_PLAN_END      12
+#define SIM_PEAKS         13
 
 #ifdef SIM_PROBE
 struct simTrace_t { float x, y, z, chains[6]; };

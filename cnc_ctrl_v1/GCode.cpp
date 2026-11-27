@@ -150,7 +150,7 @@ byte  executeBcodeLine(const String& gcodeLine){
     if(gcodeLine.substring(0, 3) == "B05"){
         Serial.print(F("Firmware Version "));
         Serial.println(VERSIONNUMBER);
-        Serial.println(F("Capabilities: planner line-numbers accel-settings status-line feed-forward"));
+        Serial.println(F("Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error"));
         return STATUS_OK;
     }
 

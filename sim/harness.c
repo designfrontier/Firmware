@@ -30,13 +30,13 @@
 #define GPIOR0 0x3E
 
 enum { ISR_START = 1, ISR_END, STEP_START, STEP_END, LINE_START, LINE_END, MOVE_START, MOVE_END,
-       TICK_OVERRUN, IDLE, PLAN_START, PLAN_END };
+       TICK_OVERRUN, IDLE, PLAN_START, PLAN_END, PEAKS };
 
 typedef struct { char **v; int n; } lines_t;
 
 static avr_t *avr;
 static uint16_t traceAddr, brkAddr;
-static FILE *logf, *tracef, *chainsf;
+static FILE *logf, *tracef, *chainsf, *peaksf;
 static avr_irq_t *uartIn;
 static int xon = 1;
 
@@ -265,6 +265,7 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         if (counting) maxInto(&planMax, &planSum, &planN, now - planStart - (isrTotal - planIsr));
         break;
     case TICK_OVERRUN: if (counting) overruns++; break;
+    case PEAKS: fprintf(peaksf, "%llu\n", (unsigned long long)now); break;
     case IDLE:
         lastMotion = now;
         if (counting) idles++;
@@ -393,6 +394,8 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s.trace.csv", argv[6]); tracef = fopen(path, "w");
     // Every tick: left setpoint, encoder, RPM request, then the same for right (Sim.h SIM_CHAINS)
     snprintf(path, sizeof path, "%s.chains.csv", argv[6]); chainsf = fopen(path, "w");
+    // The cycle of each [PE:] report's peak copy, one per report from boot
+    snprintf(path, sizeof path, "%s.peaks.csv", argv[6]); peaksf = fopen(path, "w");
 
     elf_firmware_t fw = {0};
     if (elf_read_firmware(argv[1], &fw)) { fprintf(stderr, "cannot read %s\n", argv[1]); return 1; }
@@ -489,6 +492,6 @@ int main(int argc, char **argv) {
         fwrite(ee.ee, 1, sizeof eeprom, eeout);
         fclose(eeout);
     }
-    fclose(logf); fclose(tracef); fclose(chainsf);
+    fclose(logf); fclose(tracef); fclose(chainsf); fclose(peaksf);
     return 0;
 }

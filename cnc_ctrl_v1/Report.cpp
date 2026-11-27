@@ -283,6 +283,16 @@ void  returnError(){
         Serial.print(line);
         Serial.print(',');
         Serial.print(queued);
+        float peaks[4];
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+            leftAxis.takePeaks(peaks[0], peaks[1]);
+            rightAxis.takePeaks(peaks[2], peaks[3]);
+            SIM_MARK(SIM_PEAKS);
+        }
+        for (byte i = 0; i < 4; i++){
+            Serial.print(',');
+            Serial.print(peaks[i]);
+        }
         Serial.println(F("]"));
         if (!sys.stop) {
           if (!(sys.state & STATE_POS_ERR_IGNORE)) {
