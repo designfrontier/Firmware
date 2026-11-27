@@ -99,10 +99,11 @@ void readSerialCommands(){
 int   findEndOfNumber(const String& textString, const int& index){
     //Return the index of the last digit of the number beginning at the index passed in
     unsigned int i = index;
+    const char* text = textString.c_str();
 
     while (i < textString.length()){
 
-        if(isDigit(textString[i]) or isPunct(textString[i])){ //If we're still looking at a number, keep goin
+        if(isDigit(text[i]) or isPunct(text[i])){ //If we're still looking at a number, keep goin
             i++;
         }
         else{
@@ -117,22 +118,18 @@ float extractGcodeValue(const String& readString, char target, const float& defa
     /*Reads a string and returns the value of number following the target character.
     If no number is found, defaultReturn is returned*/
 
-    int begin;
-    int end;
-    String numberAsString;
-    float numberAsFloat;
-
-    begin           =  readString.indexOf(target);
-    end             =  findEndOfNumber(readString,begin+1);
-    numberAsString  =  readString.substring(begin+1,end);
-
-    numberAsFloat   =  numberAsString.toFloat();
-
+    int begin = readString.indexOf(target);
     if (begin == -1){ //if the character was not found, return error
         return defaultReturn;
     }
+    int end = findEndOfNumber(readString,begin+1);
 
-    return numberAsFloat;
+    // atof() of a copy, as substring().toFloat() did, without the heap
+    char number[INCBUFFERLENGTH];
+    int length = min(end - begin - 1, INCBUFFERLENGTH - 1);
+    memcpy(number, readString.c_str() + begin + 1, length);
+    number[length] = '\0';
+    return atof(number);
 }
 
 byte  executeBcodeLine(const String& gcodeLine){
@@ -749,7 +746,9 @@ byte  interpretCommandString(String& cmdString){
                     executeOtherCodeLine(gcodeLine);  // execute it first
                 }
 
-                gcodeLine = cmdString.substring(firstG, secondG);
+                gcodeLine = cmdString;  // substring(firstG, secondG) without the heap; sanitizing left no NUL
+                gcodeLine.remove(secondG);
+                gcodeLine.remove(0, firstG);
 
                 if (gcodeLine.length() > 0){
                     if (gcodeLine[0] == 'M') {
@@ -775,7 +774,7 @@ byte  interpretCommandString(String& cmdString){
                     }
                 }
 
-                cmdString = cmdString.substring(secondG, cmdString.length());
+                cmdString.remove(0, secondG);
 
             }
             return STATUS_OK;
@@ -828,21 +827,22 @@ static bool acceptLine(String& line, long& number){
         if (!awaitingResend){requestResend(expectedLine);}
         return false;
     }
+    const char* text = line.c_str();
     byte sum = 0;
     for (int i = 0; i < star; i++){
-        sum ^= line[i];
+        sum ^= text[i];
     }
     unsigned int end = 1;
-    while (end < line.length() && isDigit(line[end])){end++;}
+    while (end < line.length() && isDigit(text[end])){end++;}
     bool good = end > 1 && star + 1 < int(line.length());
     for (unsigned int i = star + 1; i < line.length(); i++){
-        good = good && isDigit(line[i]);
+        good = good && isDigit(text[i]);
     }
-    if (!good || line.substring(star + 1).toInt() != sum){
+    if (!good || atol(text + star + 1) != sum){
         if (!awaitingResend){requestResend(expectedLine);}
         return false;
     }
-    number       = line.substring(1, end).toInt();
+    number       = atol(text + 1);
     numberedOnly = true;
     if (number < expectedLine){
         Serial.print(F("ok N"));
@@ -855,7 +855,8 @@ static bool acceptLine(String& line, long& number){
     }
     expectedLine++;
     awaitingResend = false;
-    line = line.substring(end, star);
+    line.remove(star);
+    line.remove(0, end);
     line.trim();
     return true;
 }

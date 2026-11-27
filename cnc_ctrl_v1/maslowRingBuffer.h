@@ -33,9 +33,10 @@
         private:
             void _incrementBeginning();
             int  _incrementEnd();
-            void _incrementVariable(int* variable);
-            int  _beginningOfString = 0;             //points to the first valid character which can be read
-            int  _endOfString       = 0;             //points to the first open space which can be written
+            void _incrementVariable(unsigned int* variable);
+            unsigned int _beginningOfString = 0;     //points to the first valid character which can be read
+            unsigned int _endOfString       = 0;     //points to the first open space which can be written
+            int  _lines             = 0;             //the number of \n in the buffer
             char _buffer[INCBUFFERLENGTH];
     };
 

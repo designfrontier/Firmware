@@ -36,6 +36,7 @@ int maslowRingBuffer::write(char letter){
     if (letter != '?'){                    //ignore question marks because grbl sends them all the time
         _buffer[_endOfString] = letter;
         int bufferOverflow = _incrementEnd();
+        if (!bufferOverflow && letter == '\n'){_lines++;}
         return bufferOverflow;
     }
     return 0;
@@ -54,6 +55,7 @@ char maslowRingBuffer::read(){
     }
     else{
         letter = _buffer[_beginningOfString];     //else return first character
+        if (letter == '\n'){_lines--;}
         _buffer[_beginningOfString] = '\0';       //set the read character to null so it cannot be read again
         _incrementBeginning();                    //and increment the pointer
     }
@@ -68,17 +70,7 @@ int maslowRingBuffer::numberOfLines() {
 
     */
 
-    int lineCount = 0;
-
-    int  i = _beginningOfString;
-    while (i !=  _endOfString) {    // if we haven't gotten to the end of the buffer yet
-        if(_buffer[i] == '\n'){     // check to see if the buffer contains a complete line terminated with \n
-            lineCount++;            // yes, so increment lineCount
-        }
-        _incrementVariable(&i);     // go to the next character in the buffer
-    }
-
-    return lineCount;
+    return _lines;
 }
 
 void maslowRingBuffer::readLine(String &lineToReturn){
@@ -90,9 +82,19 @@ void maslowRingBuffer::readLine(String &lineToReturn){
     */
     lineToReturn = "";            // begin with an empty string
 
-    if (numberOfLines() > 0) {    // there is at least one full line in the buffer
-        char lastReadValue = '\0';
-        while(lastReadValue != '\n'){   //read until the end of the line is found, building the string
+    if (_lines > 0) {             // there is at least one full line in the buffer
+        char line[INCBUFFERLENGTH];
+        byte n = 0;
+        char lastReadValue;
+        do {
+            lastReadValue = read();
+            line[n++] = lastReadValue;
+        } while (lastReadValue != '\n' && lastReadValue != '\0');
+        line[n] = '\0';
+        lineToReturn = line;
+        // A NUL ends the copy above, so the rest goes on a character at a time as before
+        if (lastReadValue == '\0'){lineToReturn += lastReadValue;}
+        while(lastReadValue != '\n'){
             lastReadValue = read();
             lineToReturn += lastReadValue;
         }
@@ -122,7 +124,7 @@ void maslowRingBuffer::print(){
     Serial.println(_endOfString);
 
     Serial.print(F("Buffer Contents: "));
-    int i = _beginningOfString;
+    unsigned int i = _beginningOfString;
     while(i != _endOfString){
         if (_buffer[i] == '\n') {
             Serial.print(F("\\n"));
@@ -172,7 +174,7 @@ int maslowRingBuffer::_incrementEnd(){
     return 0;
  }
 
-void maslowRingBuffer::_incrementVariable(int* variable){
+void maslowRingBuffer::_incrementVariable(unsigned int* variable){
     /*
     Increment the target variable.
     */
@@ -205,4 +207,5 @@ void maslowRingBuffer::empty(){
 
     _beginningOfString = 0;
     _endOfString       = 0;
+    _lines             = 0;
 }
