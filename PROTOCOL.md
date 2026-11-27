@@ -1,9 +1,32 @@
 # Planner build: serial protocol additions
 
 This build, 51.30, is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
-acceleration settings, velocity feed-forward, the executing line and peak following error in status reports. Everything not listed here is
+acceleration settings, velocity feed-forward, the executing line and peak following error in status reports, at 115200 baud. Everything not listed here is
 unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
-and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below).
+and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below) and the baud.
+
+## Baud
+
+The firmware talks at **115200 baud**, 8N1. Every earlier build (stock 1.26, holey 51.27 to 51.292, and the planner
+builds that report 51.29) talks at 57600.
+
+- **Rate:** the ATmega2560 runs at 16 MHz with U2X, so UBRR0 is 16 and the real rate is 117647 baud. The Mega's
+  16U2 USB bridge divides the same way, so the two ends match exactly; a CH340 bridge is 2.1% off, the same error the
+  bootloader works with.
+- **Flashing:** the bootloader keeps its own 115200 (`avrdude -cwiring -b115200`), whatever the firmware uses.
+- **Detecting the rate:** opening the port drops DTR, which resets the Mega; it prints its boot banner within about
+  2 s, and then a status report every 200 ms. A host opens at the rate that last worked. If nothing it recognises
+  (the banner, an `ok`, a status report) arrives within 3 s, it reopens the port at the other rate, which resets the
+  board again. A host at the wrong rate reads only garbage, and the firmware ignores what it sends.
+- **Why 115200:** at 57600 a 32-byte numbered line takes 5.6 ms on the wire. The rate is the one every Mega already
+  uses for its bootloader. 250000 also divides exactly, but it needs a custom-rate call on the host (`BOTHER` on
+  Linux, `IOSSIOSPEED` on macOS), and the main loop's parsing, not the wire, limits the line rate at 115200.
+
+## Line rate
+
+The main loop parses a numbered `G1` line in about 1.5 ms of CPU (51.30 before this took 4.3 ms), and gets about half
+the CPU (the 10 ms planner and PID tick takes the rest). At 115200 baud it takes in up to about 230 lines a second
+(about 105 before), so 0.15 mm segments at 800 mm/min (about 90 lines a second) keep the queue full.
 
 ## Detecting the build
 
