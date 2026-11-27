@@ -1,5 +1,6 @@
 // Loaded into a host with DYLD_INSERT_LIBRARIES so it can open bridge.sh's pty as a serial port: macOS ptys
 // refuse the IOSSIOSPEED baud ioctl that serialport-rs sends, so the baud goes into the pty's termios for the bridge.
+// Dropping DTR sets the output speed to 0 (termios' hang-up), which the bridge takes as the Mega's reset.
 #include <errno.h>
 #include <stdarg.h>
 #include <sys/ioctl.h>
@@ -13,10 +14,13 @@ static int ptyIoctl(int fd, unsigned long request, ...) {
     void *arg = va_arg(ap, void *);
     va_end(ap);
     int result = ioctl(fd, request, arg);
-    if (!result || errno != ENOTTY || request != IOSSIOSPEED) return result;
+    int dtr = (request == TIOCMBIC || request == TIOCMBIS) && (*(int *)arg & TIOCM_DTR);
+    if (!result || errno != ENOTTY || (request != IOSSIOSPEED && !dtr)) return result;
+    static speed_t speed;
     struct termios t;
     tcgetattr(fd, &t);
-    cfsetspeed(&t, *(speed_t *)arg);
+    if (request == IOSSIOSPEED) speed = *(speed_t *)arg;
+    cfsetspeed(&t, request == TIOCMBIC ? 0 : speed);
     return tcsetattr(fd, TCSANOW, &t);
 }
 

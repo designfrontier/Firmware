@@ -102,7 +102,12 @@ static float readFloat(uint16_t addr) { float f; memcpy(&f, avr->data + addr, 4)
 
 static double ms(uint64_t cycles) { return cycles * 1000.0 / HZ; }
 static double secs(void) { return (cycleBase + avr->cycle) / (double)HZ; }
-static void resetMega(void) { inqHead = inqTail = 0; cycleBase += avr->cycle; nextPoll = 0; avr_reset(avr); }
+static double lastReset = -1, bootHold;
+static double wall(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec / 1e6; }
+static void resetMega(void) {
+    inqHead = inqTail = 0; cycleBase += avr->cycle; nextPoll = 0; avr_reset(avr); lastReset = secs();
+    if (bridge) bootHold = wall() + 1;  // the Mega's bootloader waits about a second before the firmware starts
+}
 
 static void sendNext(void) {
     lines_t *l = phase == 1 ? &setup : &job;
@@ -148,6 +153,20 @@ static int baudMismatch(void) {
     static int was;
     if (mismatch != was) fprintf(logf, "%.3f !!! host at %.0f baud, firmware at %.0f%s\n", secs(), host, firmware, mismatch ? ": garbage" : "");
     return was = mismatch;
+}
+
+// pty-baud.dylib sets the speed to 0 while the host holds DTR low; its falling edge resets the Mega, as on a real
+// board, unless the port's opening just did.
+static void watchDtr(void) {
+    static int low;
+    struct termios t;
+    if (tcgetattr(pty, &t)) return;
+    int now = cfgetospeed(&t) == 0;
+    if (now && !low && secs() - lastReset > 0.1 && !getenv("NORESET")) {
+        fprintf(logf, "%.3f !!! DTR dropped, reset\n", secs());
+        resetMega();
+    }
+    low = now;
 }
 
 static void bridgeOut(void) {
@@ -347,6 +366,7 @@ static void bridgePoll(void) {
         if (!getenv("NORESET")) resetMega();  // as DTR does
     }
     ptyOpen = open;
+    if (open) watchDtr();
     char buf[256];
     int n = open && (p.revents & POLLIN) ? read(pty, buf, sizeof buf) : 0;
     if (n > 0 && baudMismatch()) n = 0;
@@ -444,6 +464,7 @@ int main(int argc, char **argv) {
     const char *profile = getenv("PROFILE");
     int state = cpu_Running;
     while (state != cpu_Done && state != cpu_Crashed && phase != 4 && avr->cycle < maxCycles && !quit) {
+        if (bridge && wall() < bootHold) { bridgePoll(); inqHead = inqTail = 0; usleep(500); continue; }
         avr_flashaddr_t pc = avr->pc;
         uint64_t before = avr->cycle;
         state = avr_run(avr);
