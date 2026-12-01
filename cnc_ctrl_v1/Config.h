@@ -83,4 +83,6 @@
 
 #define CMD_RESET2 '`'      // alternate char because GC won't use control characters in a macro
 
+#define CMD_FEED_HOLD 0x0B  // vertical tab: older builds trim it off the next line as whitespace
+
 #endif

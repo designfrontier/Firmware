@@ -1,14 +1,14 @@
 # Planner build: serial protocol additions
 
-This build, 51.30, is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
-acceleration settings, velocity feed-forward, the executing line and peak following error in status reports, at 115200 baud. Everything not listed here is
+This build, 51.31, is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
+acceleration settings, velocity feed-forward, the executing line and peak following error in status reports, a feed hold, at 115200 baud. Everything not listed here is
 unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
 and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below) and the baud.
 
 ## Baud
 
 The firmware talks at **115200 baud**, 8N1. Every earlier build (stock 1.26, holey 51.27 to 51.292, and the planner
-builds that report 51.29) talks at 57600.
+builds that report 51.29) talks at 57600; 51.30 talks at 115200 too.
 
 - **Rate:** the ATmega2560 runs at 16 MHz with U2X, so UBRR0 is 16 and the real rate is 117647 baud. The Mega's
   16U2 USB bridge divides the same way, so the two ends match exactly; a CH340 bridge is 2.1% off, the same error the
@@ -33,12 +33,12 @@ the CPU (the 10 ms planner and PID tick takes the rest). At 115200 baud it takes
 `B05` replies with three lines:
 
 ```
-Firmware Version 51.30
-Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error
+Firmware Version 51.31
+Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error feed-hold
 ok
 ```
 
-The version line reads 51.30 (51.292 reads 51.29). Nothing in the firmware depends on the version: it is printed
+The version line reads 51.31 (51.30 reads 51.30, 51.292 reads 51.29). Nothing in the firmware depends on the version: it is printed
 only here, and the settings version stays 7 (Settings below). Use the capabilities, not the version, to detect
 features. The capabilities line is new, and its words are separated by spaces:
 
@@ -50,6 +50,7 @@ features. The capabilities line is new, and its words are separated by spaces:
 | `status-line` | `[PE:]` carries the executing line and the queue length |
 | `feed-forward` | `$49` |
 | `peak-error` | `[PE:]` carries each chain's peak error since the last report |
+| `feed-hold` | byte 0x0B holds the queued moves until `~` (Feed hold below); new in 51.31 |
 
 `B05`, like every `B` line, waits for the planner queue to drain before it runs.
 
@@ -64,6 +65,27 @@ features. The capabilities line is new, and its words are separated by spaces:
 
   To learn when motion has ended, send `G4 P0` and wait for its `ok`.
 - **Stops:** `!`, `ALARM:` (sled not keeping up), a failed probe and a buffer overflow each empty the queue and the serial ring at once. Queued moves that had already been acknowledged never run.
+
+## Feed hold
+
+Byte **0x0B** (vertical tab) is a realtime command like `!` and `~`: the firmware acts on it wherever it arrives in
+the stream, even in the middle of a line, and it never reaches the serial ring. It gets no reply; a `\n` right after
+it is ignored.
+
+- **Hold:** the planner slows along its path at `$47` until it stops, mid-move if need be (from 800 mm/min at
+  `$47=200`, about 0.4 mm and 0.07 s, plus up to one 10 ms tick before the byte is read). The queue, the serial ring,
+  the line numbers and the setpoint stay as they are, Z included, and the axes keep holding position.
+- **While held:** the status report reads `<Pause,...>`. Lines keep arriving and queuing as usual, and `ok` still
+  means queued; a drain point (a `G4`, `M`, `$` or `B` line) waits until the moves before it have run. Since the
+  executing line does not change, no `ok` may come for a second or more, so a host must not take that for a lost
+  line.
+- **Resume:** `~` (which replies `ok`, as before) accelerates from rest back to the planned speeds and carries on
+  from the point where the hold stopped. No line is lost or run twice.
+- **Stop:** `!`, an alarm or any other stop during a hold or while slowing stops at once and empties the queue, as
+  without a hold, and ends the hold.
+- **Idle:** a hold with nothing queued holds whatever is queued next until `~`.
+- **Older builds:** 0x0B is not special there: it goes into the ring, and when it comes between two lines it is
+  trimmed off the next one as whitespace. Hosts send it only to a build that lists `feed-hold`.
 
 ## Numbered lines
 
@@ -104,6 +126,7 @@ Send it un-numbered and without a sum. It sets `E = n` (`E = 1` if there is no `
 | `!` | unchanged | unchanged | emptied; the line being run gets no `ok` |
 | `ALARM:`, failed probe, buffer overflow | unchanged | unchanged | emptied; no `ok` for the lines held |
 | `~` | unchanged | unchanged | unchanged |
+| 0x0B (feed hold) | unchanged | unchanged | unchanged |
 | `M110 N<n>` | `n` | on | unchanged |
 
 After any stop, `E` counts the lines taken from the ring, including the one that was interrupted. Don't rely on its value: send `M110 N<n>` for the line you resume from.

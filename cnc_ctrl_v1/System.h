@@ -28,6 +28,7 @@ Copyright 2014-2023 Bar Smith*/
 
 // Define various pause bits
 #define PAUSE_FLAG_USER_PAUSE bit(0)  // a pause triggered within the code that must be cleared by user using the ~ command
+#define PAUSE_FLAG_FEED_HOLD  bit(1)  // CMD_FEED_HOLD: the planner slows to a stop on its path until ~
 
 // Define system state bit map. The state variable primarily tracks the individual functions
 // of Maslow to manage each without overlapping. It is also used as a messaging flag for

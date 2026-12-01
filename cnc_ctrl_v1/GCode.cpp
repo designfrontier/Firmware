@@ -72,8 +72,12 @@ void readSerialCommands(){
             }
             else if (c == '~'){
                 quickCommandFlag = true;
-                bit_false(sys.pause, PAUSE_FLAG_USER_PAUSE);
+                bit_false(sys.pause, PAUSE_FLAG_USER_PAUSE | PAUSE_FLAG_FEED_HOLD);
                 reportStatusMessage(STATUS_OK);
+            }
+            else if (c == CMD_FEED_HOLD){
+                quickCommandFlag = true;
+                bit_true(sys.pause, PAUSE_FLAG_FEED_HOLD);
             }
             else if (quickCommandFlag and c == '\n'){
               // Catch line ending and ignore after quick commands
@@ -147,7 +151,7 @@ byte  executeBcodeLine(const String& gcodeLine){
     if(gcodeLine.substring(0, 3) == "B05"){
         Serial.print(F("Firmware Version "));
         Serial.println(VERSIONNUMBER);
-        Serial.println(F("Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error"));
+        Serial.println(F("Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error feed-hold"));
         return STATUS_OK;
     }
 

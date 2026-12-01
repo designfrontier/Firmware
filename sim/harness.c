@@ -4,6 +4,7 @@
 // usage: harness <firmware.elf> <simTrace addr> <__brkval addr> <setup.gcode> <job.gcode> <out prefix>
 //        [wait|buffered] [stop-after-seconds] [max-seconds]
 // env: NUMBERED, FAULT, RESET_AT (s into the job) are described where they are read.
+// env: HOLD_AT (s into the job) sends the feed hold byte; RESUME_AFTER (s after it) sends ~.
 // env: HOST_GAP_MS waits that long after each ok before sending; DEBUG_FROM/DEBUG_TO (s) print probes.
 // env: PROFILE=<path> writes the job's cycles per program address, in a line, between lines and in the timer tick (see profile.py).
 // env: BRIDGE=1 ignores the gcode files and serves UART0 on a pty in real time instead (see bridge.sh).
@@ -54,7 +55,9 @@ static long resends, duplicates;
 static int staleUpTo, lastAcked;
 static uint64_t lastReply, lastIdleReport;
 static long timeouts;
-static double resetS;
+static double resetS, holdS, resumeS;
+static uint64_t holdSent, resumeSent;
+static int resumeOks;
 static int buffered;
 static uint64_t hostGap, sendAfter;
 static uint64_t jobStart, jobEnd, lastMotion, stopAt, maxCycles, stopSent;
@@ -189,6 +192,7 @@ static void onLine(void) {
     if (!strcmp(outLine, "ok")) {
         okCount++;
         if (phase == 0) { phase = 1; nextLine = 0; }
+        else if (resumeOks) resumeOks--;
         else if (inflightHead != inflightTail) inflightBytes -= inflight[inflightTail++ & 4095];
         if (phase == 2) sendAfter = avr->cycle + hostGap;
         if (phase == 1 && nextLine >= setup.n && inflightHead == inflightTail) { phase = 2; nextLine = 0; }
@@ -425,6 +429,8 @@ int main(int argc, char **argv) {
     maxCycles = (argc > 9 ? atof(argv[9]) : 3600) * HZ;
     numbered = getenv("NUMBERED") != NULL;
     resetS = getenv("RESET_AT") ? atof(getenv("RESET_AT")) : 0;
+    holdS = getenv("HOLD_AT") ? atof(getenv("HOLD_AT")) : 0;
+    resumeS = getenv("RESUME_AFTER") ? atof(getenv("RESUME_AFTER")) : 0;
     if (getenv("FAULT")) sscanf(getenv("FAULT"), "%15[^:]:%d", faultKind, &faultLine);
     if (getenv("HOST_GAP_MS")) hostGap = atof(getenv("HOST_GAP_MS")) * HZ / 1000;
     bridge = getenv("BRIDGE") != NULL;
@@ -478,7 +484,8 @@ int main(int argc, char **argv) {
             cliStart = 0;
         }
         if (sendAfter && avr->cycle >= sendAfter) { sendAfter = 0; sendNext(); }
-        if (numbered && phase == 2 && inflightHead != inflightTail && lastIdleReport > lastReply + HZ) {
+        if (numbered && phase == 2 && inflightHead != inflightTail && lastIdleReport > lastReply + HZ
+            && (!holdSent || resumeSent)) {
             timeouts++;  // a second without replies, and the ring empty and the queue not full: the rest was lost
             lastReply = avr->cycle;
             inflightTail = staleUpTo = inflightHead;
@@ -493,6 +500,18 @@ int main(int argc, char **argv) {
             avr_raise_irq(uartIn, '!');
             fprintf(logf, "%.3f >>> !\n", ms(avr->cycle) / 1000.0);
             phase = 3;
+        }
+        if (holdS > 0 && jobStart && !holdSent && !stopSent && avr->cycle >= jobStart + holdS * HZ) {
+            holdSent = avr->cycle;
+            avr_raise_irq(uartIn, 0x0B);
+            fprintf(logf, "%.3f >>> hold at cycle %llu\n", ms(avr->cycle) / 1000.0, (unsigned long long)holdSent);
+        }
+        if (resumeS > 0 && holdSent && !resumeSent && !stopSent && avr->cycle >= holdSent + resumeS * HZ) {
+            resumeSent = avr->cycle;
+            resumeOks++;
+            avr_raise_irq(uartIn, '~');
+            avr_raise_irq(uartIn, '\n');
+            fprintf(logf, "%.3f >>> ~ at cycle %llu\n", ms(avr->cycle) / 1000.0, (unsigned long long)resumeSent);
         }
         if (resetS > 0 && jobStart && !stopSent && avr->cycle >= jobStart + resetS * HZ) {
             stopSent = avr->cycle;  // counted like a stop: no setpoint may change after it

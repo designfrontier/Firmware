@@ -179,7 +179,9 @@ void plannerTick(){
 
     // The fastest speed that can still slow to exitSqr after moving one tick at it
     float brake = sqrt(sq(sysSettings.acceleration*dt) + exitSqr + 2*sysSettings.acceleration*remaining) - sysSettings.acceleration*dt;
-    speed       = min(min(speed + sysSettings.acceleration*dt, block->nominalSpeed), brake);
+    speed       = bit_istrue(sys.pause, PAUSE_FLAG_FEED_HOLD) ? max(speed - sysSettings.acceleration*dt, 0)
+                                                                  : min(speed + sysSettings.acceleration*dt, block->nominalSpeed);
+    speed       = min(speed, brake);
     float step  = speed*dt;
 
     while (step >= remaining - 0.00001){

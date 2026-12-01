@@ -145,6 +145,7 @@ void loop(){
     initGCode();
     if (sys.stop){               // only called on sys.stop to prevent stopping
         initMotion();            // on USB disconnect.  Might consider removing
+        bit_false(sys.pause, PAUSE_FLAG_FEED_HOLD);
         setSpindlePower(false);  // this restriction for safety if we are
         laserOff();
     }                            // comfortable that USB disconnects are
