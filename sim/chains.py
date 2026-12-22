@@ -40,7 +40,7 @@ def chain(rows, i):
 
 
 def same(a, b):
-    ticks = [{int(line.split(",")[0]) // 160000: line.split(",", 1)[1] for line in open(f)} for f in (a, b)]
+    ticks = [{int(line.split(",")[0]) // 160000: line.rstrip().split(",")[1:7] for line in open(f)} for f in (a, b)]
     common = sorted(ticks[0].keys() & ticks[1].keys())
     differ = [t for t in common if ticks[0][t] != ticks[1][t]]
     print(f"{len(common)} ticks in both, {len(differ)} differ" + (f", the first at tick {differ[0]}" if differ else ""))
@@ -50,7 +50,7 @@ def same_from_move(a, b):
     """Tick by tick from each run's first setpoint change, for runs whose job starts on different ticks."""
     runs = []
     for f in (a, b):
-        rows = [line.rstrip().split(",")[1:] for line in open(f)]
+        rows = [line.rstrip().split(",")[1:7] for line in open(f)]  # without 51.32's attached flags
         start = next(k for k in range(1, len(rows)) if (rows[k][0], rows[k][3]) != (rows[k - 1][0], rows[k - 1][3]))
         runs.append(rows[start - 1:])
     n = min(map(len, runs))

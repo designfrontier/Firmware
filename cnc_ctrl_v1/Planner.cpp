@@ -46,6 +46,23 @@ bool plannerBusy(){
     return head != tail;
 }
 
+bool plannerHeld(){
+    if (bit_isfalse(sys.pause, PAUSE_FLAG_FEED_HOLD)){return false;}
+    bool stopped;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
+        stopped = speed == 0;
+    }
+    return stopped;
+}
+
+static void attachAxes(){
+    leftAxis.attach();
+    rightAxis.attach();
+    if (sysSettings.zAxisAttached){
+        zAxis.attach();
+    }
+}
+
 void plannerReset(){
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
         tail = head;
@@ -119,11 +136,7 @@ void plannerLine(const float& x, const float& y, const float& z, float MMPerMin)
         maxEntrySqr = min(maxEntrySqr, min(sq(nominal), sq(lastNominal)));
     }
 
-    leftAxis.attach();
-    rightAxis.attach();
-    if (sysSettings.zAxisAttached){
-        zAxis.attach();
-    }
+    attachAxes();
 
     while (nextIndex(head) == tail){
         execSystemRealtime();
@@ -168,6 +181,8 @@ void plannerTick(){
         return;
     }
     if (!plannerBusy()){return;}
+    // Writing the axes would keep them from detaching while held
+    if (bit_istrue(sys.pause, PAUSE_FLAG_FEED_HOLD) && speed == 0){return;}
     SIM_MARK(SIM_STEP_START);
 
     const float dt = LOOPINTERVAL / 1000000.0;
@@ -214,6 +229,7 @@ void plannerTick(){
     float aChainLength;
     float bChainLength;
     kinematics.inverse(x, y, &aChainLength, &bChainLength);
+    if (!leftAxis.attached() || !rightAxis.attached()){attachAxes();}
     leftAxis.write(aChainLength, flowing);
     rightAxis.write(bChainLength, flowing);
     if (sysSettings.zAxisAttached){

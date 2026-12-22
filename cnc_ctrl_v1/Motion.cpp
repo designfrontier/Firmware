@@ -215,7 +215,7 @@ void  motionDetachIfIdle(){
     
     */
     
-    if (plannerBusy()){return;}
+    if (plannerBusy() && !plannerHeld()){return;}
     leftAxis.detachIfIdle();
     rightAxis.detachIfIdle();
     zAxis.detachIfIdle();
