@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Feed hold (0x0B) and ~ at the owner's settings: stop distance and time, path, every line once, ! during a hold,
-# a $47 change pending, and a hold while idle. Usage: hold.sh (after dense.sh made out/dense/s1.gcode)
+# a $47 change pending, a hold while idle, and one long enough for the motors to release ($9). Usage: hold.sh (after dense.sh made out/dense/s1.gcode)
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="$here/out/hold"
@@ -17,13 +17,14 @@ HOLD_AT=5 RESUME_AFTER=0.5 run hold line &
 HOLD_AT=17.0037 RESUME_AFTER=0.5 run hold arc &
 HOLD_AT=25.0071 RESUME_AFTER=0.5 run hold z &
 HOLD_AT=3.0013 RESUME_AFTER=0.5 run s1 dense &
+HOLD_AT=5 RESUME_AFTER=3 run hold release &
 wait
 HOLD_AT=5 run hold stop 5.3 & HOLD_AT=5 run hold slowing 5.02 &
 HOLD_AT=5 RESUME_AFTER=0.5 run accel accel &
 HOLD_AT=0.1 RESUME_AFTER=1 run idle idle &
 wait
 
-for case in line:hold:ref arc:hold:ref z:hold:ref dense:s1:s1-ref accel:accel:accel-ref idle:idle:idle-ref; do
+for case in line:hold:ref release:hold:ref arc:hold:ref z:hold:ref dense:s1:s1-ref accel:accel:accel-ref idle:idle:idle-ref; do
   IFS=: read -r name job ref <<< "$case"
   same=$(cmp -s <(echoes "$out/$name.log") <(echoes "$out/$ref.log") && echo "every line once, as without the hold" || echo "LINES DIFFER")
   echo "== $name: $same; $(grep -E 'alarms|job time' "$out/$name.txt" | sed 's/.*oks/oks/' | tr '\n' ' ')"

@@ -265,7 +265,7 @@ static void mark(struct avr_t *a, avr_io_addr_t addr, uint8_t v, void *param) {
         if (counting) { maxInto(&isrMax, &isrSum, &isrN, c); isrHist[c * 10 / TICK_CYCLES > 10 ? 10 : c * 10 / TICK_CYCLES]++; }
         if (jobStart) {
             fprintf(chainsf, "%llu", (unsigned long long)now);
-            for (int i = 0; i < 6; i++) fprintf(chainsf, ",%.5f", readFloat(traceAddr + 12 + 4 * i));
+            for (int i = 0; i < 8; i++) fprintf(chainsf, ",%.5f", readFloat(traceAddr + 12 + 4 * i));
             fputc('\n', chainsf);
         }
         break;
@@ -440,7 +440,7 @@ int main(int argc, char **argv) {
     char path[1024];
     snprintf(path, sizeof path, "%s.log", argv[6]); logf = fopen(path, "w");
     snprintf(path, sizeof path, "%s.trace.csv", argv[6]); tracef = fopen(path, "w");
-    // Every tick: left setpoint, encoder, RPM request, then the same for right (Sim.h SIM_CHAINS)
+    // Every tick: left setpoint, encoder, RPM request, then the same for right, then each attached (Sim.h SIM_CHAINS)
     snprintf(path, sizeof path, "%s.chains.csv", argv[6]); chainsf = fopen(path, "w");
     // The cycle of each [PE:] report's peak copy, one per report from boot
     snprintf(path, sizeof path, "%s.peaks.csv", argv[6]); peaksf = fopen(path, "w");

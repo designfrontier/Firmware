@@ -32,13 +32,14 @@
 #define SIM_PEAKS         13
 
 #ifdef SIM_PROBE
-struct simTrace_t { float x, y, z, chains[6]; };
+struct simTrace_t { float x, y, z, chains[8]; };
 extern volatile simTrace_t simTrace;
 #define SIM_MARK(v) (GPIOR0 = (v))
 #define SIM_TRACE(a, b, c) do { simTrace.x = (a); simTrace.y = (b); simTrace.z = (c); } while (0)
-// Left and right: setpoint and encoder (mm), and the RPM request
+// Left and right: setpoint and encoder (mm), and the RPM request; then whether each is attached
 #define SIM_CHAINS() do { volatile float* c = simTrace.chains; c[0] = leftAxis.setpoint(); c[1] = leftAxis.read(); \
-    c[2] = leftAxis.pidOutput(); c[3] = rightAxis.setpoint(); c[4] = rightAxis.read(); c[5] = rightAxis.pidOutput(); } while (0)
+    c[2] = leftAxis.pidOutput(); c[3] = rightAxis.setpoint(); c[4] = rightAxis.read(); c[5] = rightAxis.pidOutput(); \
+    c[6] = leftAxis.attached(); c[7] = rightAxis.attached(); } while (0)
 #else
 #define SIM_MARK(v)
 #define SIM_TRACE(a, b, c)

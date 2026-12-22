@@ -25,6 +25,7 @@
 
 void  plannerReset();
 bool  plannerBusy();
+bool  plannerHeld();
 void  plannerDrain();
 void  plannerPosition(float*, float*, float*);
 void  plannerLine(const float&, const float&, const float&, float);

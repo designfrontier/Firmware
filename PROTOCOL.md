@@ -1,6 +1,6 @@
 # Planner build: serial protocol additions
 
-This build, 51.31, is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
+This build, 51.32, is holey 51.292 with a look-ahead motion planner, numbered and checksummed lines,
 acceleration settings, velocity feed-forward, the executing line and peak following error in status reports, a feed hold, at 115200 baud. Everything not listed here is
 unchanged from 51.292 (see WebControl's `spec/firmware.md`). A host that sends no numbered lines
 and no `M110` sees 51.292 behaviour, except that `ok` means "queued" (below) and the baud.
@@ -74,13 +74,15 @@ it is ignored.
 
 - **Hold:** the planner slows along its path at `$47` until it stops, mid-move if need be (from 800 mm/min at
   `$47=200`, about 0.4 mm and 0.07 s, plus up to one 10 ms tick before the byte is read). The queue, the serial ring,
-  the line numbers and the setpoint stay as they are, Z included, and the axes keep holding position.
+  the line numbers and the setpoint stay as they are, Z included. Once stopped, the axes hold position for `$9` ms
+  and then let go, as they do when idle (51.31 held them for as long as the hold lasted, so the motors whined).
 - **While held:** the status report reads `<Pause,...>`. Lines keep arriving and queuing as usual, and `ok` still
   means queued; a drain point (a `G4`, `M`, `$` or `B` line) waits until the moves before it have run. Since the
   executing line does not change, no `ok` may come for a second or more, so a host must not take that for a lost
   line.
 - **Resume:** `~` (which replies `ok`, as before) accelerates from rest back to the planned speeds and carries on
-  from the point where the hold stopped. No line is lost or run twice.
+  from the point where the hold stopped, taking hold of any axes that let go on its first step. No line is lost or
+  run twice.
 - **Stop:** `!`, an alarm or any other stop during a hold or while slowing stops at once and empties the queue, as
   without a hold, and ends the hold.
 - **Idle:** a hold with nothing queued holds whatever is queued next until `~`.
